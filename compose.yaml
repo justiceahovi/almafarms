@@ -8,6 +8,10 @@ x-api: &api
     DATABASE_URL: postgresql://almafarms:${POSTGRES_PASSWORD:?}@postgres:5432/almafarms
     REDIS_URL: redis://redis:6379
     CORS_ORIGINS: https://${ADMIN_DOMAIN:?}
+    ADMIN_URL: https://${ADMIN_DOMAIN:?}
+    AUTH_SECRET: ${AUTH_SECRET:?}
+    ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
+    SMS_PROVIDER: ${SMS_PROVIDER:-none}
     SENTRY_DSN: ${SENTRY_DSN:-}
     SENTRY_ENVIRONMENT: ${ENVIRONMENT:-staging}
   networks: [internal, edge]
@@ -69,6 +73,8 @@ services:
     image: ${IMAGE_PREFIX:-almafarms}/admin:${IMAGE_TAG:-local}
     build: { context: ., dockerfile: apps/admin/Dockerfile }
     restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:4000
     networks: [edge]
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/healthz']

@@ -1,3 +1,4 @@
+import { fonts } from '@/lib/theme';
 import { useTheme } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -12,5 +13,5 @@ export function PlaceholderScreen({ message }: { message: string }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  message: { fontSize: 16, lineHeight: 24, textAlign: 'center' },
+  message: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24, textAlign: 'center' },
 });

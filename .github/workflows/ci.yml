@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'phase-*']
 
 permissions:
   contents: read
@@ -78,7 +78,7 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
-          push: ${{ github.event_name == 'push' }}
+          push: ${{ github.ref == 'refs/heads/main' }}
           tags: ${{ steps.image.outputs.name }}:${{ github.sha }}
           build-args: |
             APP_VERSION=${{ github.sha }}
@@ -89,7 +89,7 @@ jobs:
 
   deploy-staging:
     # Starts working once the server exists: set the repository variable STAGING_HOST.
-    if: github.event_name == 'push' && vars.STAGING_HOST != ''
+    if: github.ref == 'refs/heads/main' && vars.STAGING_HOST != ''
     needs: images
     runs-on: ubuntu-latest
     timeout-minutes: 15

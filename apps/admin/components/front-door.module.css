@@ -1,0 +1,23 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+}
+
+.card {
+  width: 100%;
+  max-width: 26rem;
+  padding: 2rem;
+}
+
+.brand {
+  margin-bottom: 0.25rem;
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.card h1 {
+  margin-bottom: 1.25rem;
+  font-size: 1.5rem;
+}

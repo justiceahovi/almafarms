@@ -1,13 +1,27 @@
 import { Module } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { SentryGlobalFilter, SentryModule } from '@sentry/nestjs/setup';
+import { AccountsModule } from './accounts.module.js';
+import { AuditInterceptor } from './audit/audit.interceptor.js';
+import { AccessGuard } from './auth/access.js';
 import { AppConfigModule } from './config/config.module.js';
 import { HealthModule } from './health/health.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { QueueModule } from './queue/queue.module.js';
 
 @Module({
-  imports: [SentryModule.forRoot(), AppConfigModule, PrismaModule, QueueModule, HealthModule],
-  providers: [{ provide: APP_FILTER, useClass: SentryGlobalFilter }],
+  imports: [
+    SentryModule.forRoot(),
+    AppConfigModule,
+    PrismaModule,
+    QueueModule,
+    AccountsModule,
+    HealthModule,
+  ],
+  providers: [
+    { provide: APP_FILTER, useClass: SentryGlobalFilter },
+    { provide: APP_GUARD, useClass: AccessGuard },
+    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
+  ],
 })
 export class AppModule {}

@@ -1,0 +1,30 @@
+'use client';
+
+import type { Role } from '@almafarms/shared';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import styles from './shell.module.css';
+
+// Only hides links. The API decides who can open what.
+const ITEMS: { href: string; label: string; roles?: Role[] }[] = [
+  { href: '/', label: 'Dashboard' },
+  { href: '/staff', label: 'Staff and roles', roles: ['super_admin'] },
+  { href: '/audit', label: 'Audit log', roles: ['super_admin'] },
+];
+
+export function Menu({ role }: { role: Role }) {
+  const path = usePathname();
+  return (
+    <nav aria-label="Admin" className={styles.menu}>
+      {ITEMS.filter((item) => !item.roles || item.roles.includes(role)).map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          aria-current={path === item.href ? 'page' : undefined}
+        >
+          {item.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}

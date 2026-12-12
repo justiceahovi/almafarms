@@ -1,0 +1,18 @@
+.invite {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 1rem;
+  align-items: end;
+}
+
+.actions,
+.link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.link input {
+  flex: 1 1 16rem;
+  color: var(--text);
+}

@@ -1,0 +1,10 @@
+.qr {
+  width: 220px;
+  height: 220px;
+  justify-self: center;
+  border-radius: 0.625rem;
+}
+
+.key {
+  overflow-wrap: anywhere;
+}

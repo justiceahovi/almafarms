@@ -7,7 +7,10 @@
     "icon": "./assets/images/icon.png",
     "scheme": "almafarms",
     "userInterfaceStyle": "automatic",
-    "ios": { "bundleIdentifier": "com.almacarmen.almafarms", "supportsTablet": true },
+    "ios": {
+      "bundleIdentifier": "com.almacarmen.almafarms",
+      "supportsTablet": true
+    },
     "android": {
       "package": "com.almacarmen.almafarms",
       "adaptiveIcon": {
@@ -17,7 +20,11 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       }
     },
-    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/images/favicon.png" },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
     "plugins": [
       "expo-router",
       [
@@ -27,8 +34,23 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
-      ]
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Use Face ID to open your Almafarms account."
+        }
+      ],
+      "expo-font"
     ],
-    "experiments": { "typedRoutes": true }
+    "experiments": {
+      "typedRoutes": true
+    }
   }
 }

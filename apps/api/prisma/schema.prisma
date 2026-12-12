@@ -8,6 +8,140 @@ datasource db {
   provider = "postgresql"
 }
 
+enum Role {
+  investor
+  ops
+  finance
+  super_admin
+}
+
+enum UserStatus {
+  /// Staff only: invited, but has not set a password and two-factor sign-in yet.
+  invited
+  active
+  suspended
+}
+
+/// Investors and staff.
+model User {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  role            Role
+  status          UserStatus
+  name            String?
+  email           String     @unique
+  /// Investors only, as +233XXXXXXXXX. Confirmed by a code before the row is created.
+  phone           String?    @unique
+  passwordHash    String?    @map("password_hash")
+  /// Encrypted. Staff only.
+  totpSecret      String?    @map("totp_secret")
+  /// The last time step used, so a code cannot be used twice.
+  totpLastStep    Int?       @map("totp_last_step")
+  termsVersion    String?    @map("terms_version")
+  termsAcceptedAt DateTime?  @map("terms_accepted_at") @db.Timestamptz(3)
+  lastSignInAt    DateTime?  @map("last_sign_in_at") @db.Timestamptz(3)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions     Session[]
+  invites      StaffInvite[] @relation("invited")
+  invitesSent  StaffInvite[] @relation("inviter")
+  auditEntries AuditLog[]
+
+  @@index([role, status])
+  @@map("users")
+}
+
+/// One signed-in device.
+model Session {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  userAgent String?   @map("user_agent")
+  ip        String?
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  refreshTokens RefreshToken[]
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Each refresh token works once. A second use much later means it was stolen.
+model RefreshToken {
+  hash      String    @id
+  sessionId String    @map("session_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("refresh_tokens")
+}
+
+enum CodePurpose {
+  sign_up
+  password_reset
+}
+
+/// A one-time code sent by SMS.
+model CodeChallenge {
+  id         String      @id @default(uuid(4)) @db.Uuid
+  purpose    CodePurpose
+  phone      String
+  codeHash   String      @map("code_hash")
+  /// Sign-up details held until the phone is confirmed. The password is already hashed.
+  payload    Json?
+  attempts   Int         @default(0)
+  expiresAt  DateTime    @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime?   @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([phone, purpose])
+  @@index([expiresAt])
+  @@map("code_challenges")
+}
+
+model StaffInvite {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash")
+  /// Null for the first super admin, who is created from the command line.
+  invitedBy  String?   @map("invited_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  acceptedAt DateTime? @map("accepted_at") @db.Timestamptz(3)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
+
+  user    User  @relation("invited", fields: [userId], references: [id], onDelete: Restrict)
+  inviter User? @relation("inviter", fields: [invitedBy], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("staff_invites")
+}
+
+/// Append-only. A database trigger refuses updates and deletes.
+model AuditLog {
+  id       BigInt   @id @default(autoincrement())
+  at       DateTime @default(now()) @db.Timestamptz(3)
+  actorId  String?  @map("actor_id") @db.Uuid
+  action   String
+  entity   String
+  entityId String?  @map("entity_id")
+  before   Json?
+  after    Json?
+  ip       String?
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([actorId, id])
+  @@index([entity, entityId, id])
+  @@index([action, id])
+  @@map("audit_log")
+}
+
 /// Values admins can change without a release, such as the per-cycle cap.
 model Setting {
   key       String   @id

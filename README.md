@@ -17,28 +17,43 @@ Needs Node 22.12 or newer (the servers use 24), Docker, and about 10 GB of free 
 ```sh
 corepack enable
 pnpm install
-cp apps/api/.env.example apps/api/.env
+cp apps/api/.env.example apps/api/.env   # then fill in AUTH_SECRET and ENCRYPTION_KEY
 pnpm services:up      # Postgres on 5440, Redis on 6390
 pnpm db:migrate
 pnpm dev              # API on http://localhost:4000/v1/health, admin on http://localhost:3000
+```
+
+Create the first super admin. The command prints a link for setting a password and an authenticator app. Everyone else is invited from the admin site.
+
+```sh
+pnpm --filter @almafarms/api create-admin "Ama Mensah" ama@example.com
 ```
 
 In other terminals:
 
 ```sh
 pnpm --filter @almafarms/api dev:worker   # after the API has built once
-pnpm dev:mobile                           # scan the code with a phone
+pnpm dev:mobile                           # scan the code with a phone on the same Wi-Fi
 ```
+
+No SMS is sent in development (`SMS_PROVIDER=console`). The app shows the code on the screen, and the API prints it in its log. Press `w` in the mobile terminal to open the app in a browser, where it forgets you on reload and has no fingerprint or face unlock.
 
 Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e` (needs `services:up`), `pnpm build`.
 
-Change the database by editing `apps/api/prisma/schema.prisma` and running `pnpm db:migrate`. Commit the migration it writes.
+Change the database by editing `apps/api/prisma/schema.prisma` and running `pnpm db:migrate`. Commit the migration it writes. The end-to-end tests use their own database, `almafarms_test`, and empty it on every run.
+
+## Access and audit rules for new code
+
+- Every endpoint needs `@Public()`, `@Roles(...)` or `@AnyRole()`. One without any of them is refused to everybody.
+- Every change calls `AuditService.record` inside the transaction that makes it. A forgotten call still leaves a `request.unlabelled` entry.
+- Never put passwords, codes, tokens or ID numbers in an audit entry. The database refuses to edit or delete entries.
 
 ## Run the full system in Docker
 
 ```sh
-cp .env.example .env            # set POSTGRES_PASSWORD
+cp .env.example .env            # set POSTGRES_PASSWORD, AUTH_SECRET and ENCRYPTION_KEY
 docker compose up -d --build --wait
+docker compose exec api node dist/create-admin.js "Ama Mensah" ama@example.com
 ```
 
 Then open https://admin.localhost and https://api.localhost/v1/health. The browser warns about the local test certificate. If ports 80 and 443 are taken, set `HTTP_PORT` and `HTTPS_PORT` in `.env`.
@@ -48,7 +63,7 @@ Then open https://admin.localhost and https://api.localhost/v1/health. The brows
 1. Order a VPS with Ubuntu 24.04 or 26.04 (2 CPUs and 4 GB of memory is a sensible start).
 2. Point two DNS names at it, for example `admin.staging.<domain>` and `api.staging.<domain>`.
 3. Run `infra/vps/setup.sh` as its first lines explain.
-4. On the server, put `.env` (from `.env.example`) in `/opt/almafarms` and run `chmod 600 .env`.
+4. On the server, put `.env` (from `.env.example`) in `/opt/almafarms` and run `chmod 600 .env`. Keep a copy of `ENCRYPTION_KEY` with the backup key: without it, encrypted data in a backup cannot be read.
 5. In the GitHub repository, add the variable `STAGING_HOST` and, in an environment called `staging`, the secrets `STAGING_SSH_KEY` (a key made only for deploys, with its public half in the deploy user's `authorized_keys`) and `STAGING_KNOWN_HOSTS` (from `ssh-keyscan <host>`, after checking the fingerprint in the VPS console).
 6. Merge to `main`. CI checks, builds and deploys, and fails if the HTTPS health check does not answer.
 

@@ -4,6 +4,8 @@ import { validateEnv } from './env.js';
 const valid = {
   DATABASE_URL: 'postgresql://user:secret@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379',
+  AUTH_SECRET: Buffer.alloc(32, 1).toString('base64'),
+  ENCRYPTION_KEY: Buffer.alloc(32, 2).toString('base64'),
 };
 
 describe('validateEnv', () => {
@@ -26,5 +28,15 @@ describe('validateEnv', () => {
     }
     expect(message).toContain('DATABASE_URL');
     expect(message).not.toContain('secret');
+  });
+
+  it('refuses to reveal one-time codes in production', () => {
+    const env = { ...valid, SMS_PROVIDER: 'console' };
+    expect(validateEnv(env).SMS_PROVIDER).toBe('console');
+    expect(() => validateEnv({ ...env, NODE_ENV: 'production' })).toThrow(/SMS_PROVIDER/);
+  });
+
+  it('refuses a short key', () => {
+    expect(() => validateEnv({ ...valid, AUTH_SECRET: 'c2hvcnQ=' })).toThrow(/AUTH_SECRET/);
   });
 });

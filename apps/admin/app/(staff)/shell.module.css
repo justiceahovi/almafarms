@@ -1,0 +1,116 @@
+.shell {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem 0.875rem;
+  color: #fff;
+  background: var(--menu);
+}
+
+.brand {
+  display: grid;
+  padding: 0 0.625rem;
+}
+
+.brand strong {
+  font-family: var(--font-display), sans-serif;
+  font-size: 1rem;
+}
+
+.brand span {
+  font-size: 0.75rem;
+  color: #a9c9b4;
+}
+
+.menu {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.menu a {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+  color: var(--menu-text);
+  text-decoration: none;
+  border-radius: 0.5rem;
+}
+
+.menu a:hover,
+.menu a[aria-current] {
+  color: #fff;
+  background: var(--menu-active);
+}
+
+.menu a[aria-current] {
+  font-weight: 600;
+}
+
+.side :focus-visible {
+  outline-color: #fff;
+}
+
+.person {
+  margin-top: auto;
+  padding: 1rem 0.75rem 0;
+  font-size: 0.8125rem;
+  color: var(--menu-text);
+  border-top: 1px solid #2a5a40;
+}
+
+.signOut {
+  min-height: 2rem;
+  padding: 0;
+  font-weight: 600;
+  color: #fff;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.main {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+  padding: 1.75rem 2rem 2.5rem;
+}
+
+@media (max-width: 48rem) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .side {
+    gap: 0.75rem;
+    padding: 1rem;
+  }
+
+  .menu {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .person {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.5rem 0.75rem 0;
+  }
+
+  .main {
+    padding: 1.25rem 1rem 2rem;
+  }
+}

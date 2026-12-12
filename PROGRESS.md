@@ -3,14 +3,14 @@
 Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they are done and add the date. Spec: [SPEC.md](SPEC.md)
 
 **Last updated:** 2026-12-12
-**Current phase:** Phase 0, Foundation (built and tested locally; hosting items are on hold while development stays local)
+**Current phase:** Phase 1, Accounts, roles and audit (built and tested locally; needs a try on a real phone and an SMS provider). Phase 0 hosting items are on hold while development stays local
 
 ## Summary
 
 | Phase | Status | Started | Done |
 | --- | --- | --- | --- |
 | 0. Foundation | In progress | 2026-12-12 | |
-| 1. Accounts, roles and audit | Not started | | |
+| 1. Accounts, roles and audit | In progress | 2026-12-12 | |
 | 2. Investor profile and KYC | Not started | | |
 | 3. Cycles, plans and deposits | Not started | | |
 | 4. Allocating to plans | Not started | | |
@@ -41,14 +41,14 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 
 ## Phase 1: Accounts, roles and audit
 
-- [ ] users, audit_log, settings tables
-- [ ] Investor sign-up with SMS one-time code
-- [ ] Sign-in, refresh rotation, sign-out everywhere, password reset
-- [ ] Biometric unlock in the app
-- [ ] Staff invite and mandatory 2FA
-- [ ] Role guards on admin endpoints
-- [ ] Audit log interceptor
-- [ ] Admin: staff and roles, audit log viewer
+- [x] 2026-12-12: users, audit_log, settings tables (plus sessions, refresh tokens, codes and staff invites)
+- [ ] Investor sign-up with SMS one-time code. Built and tested on 2026-12-12 with the code shown on screen. Real SMS needs a provider
+- [x] 2026-12-12: Sign-in, refresh rotation, sign-out everywhere, password reset
+- [ ] Biometric unlock in the app. Built on 2026-12-12 with a password fallback. Needs a try on a real phone
+- [x] 2026-12-12: Staff invite and mandatory 2FA
+- [x] 2026-12-12: Role guards on admin endpoints
+- [x] 2026-12-12: Audit log interceptor, and a database trigger that refuses edits and deletes
+- [x] 2026-12-12: Admin: staff and roles, audit log viewer
 
 ## Phase 2: Investor profile and KYC
 
@@ -124,6 +124,8 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 - [ ] Sanctions and PEP screening (legal)
 - [ ] KYC provider contract (management)
 - [ ] Refund and cancellation policy (board)
+- [ ] SMS provider and sender name for Ghana (management)
+- [ ] Terms of use and privacy notice text (legal). Accounts record which version was accepted, now `draft-1`
 
 ## Notes and changes
 
@@ -136,3 +138,6 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 | 2026-12-12 | App icons and splash image are still the Expo defaults. App id is `com.almacarmen.almafarms`, which can change until the first store release. |
 | 2026-12-12 | `docs/` is kept out of git because it holds the business case and large brand files. |
 | 2026-12-12 | Development stays local for now. The server, offsite backup, Sentry and uptime items in Phase 0 are on hold. The code is in a private GitHub repository. |
+| 2026-12-12 | The app locks when it is opened and after 5 minutes away. It opens with a fingerprint or face, or the account password. The phone's PIN is not accepted, because it is often shared. |
+| 2026-12-12 | Staff invite links are copied from the admin site and sent by hand until there is an email provider. They work once, for 72 hours. Staff sign in again after 12 hours, investors after 60 days. |
+| 2026-12-12 | Lost authenticator or password for staff: another super admin uses "Reset access". If the only super admin is locked out, someone with server access must help, so have at least two. |
