@@ -47,7 +47,8 @@
           "faceIDPermission": "Use Face ID to open your Almafarms account."
         }
       ],
-      "expo-font"
+      "expo-font",
+      "./plugins/windows-short-paths.js"
     ],
     "experiments": {
       "typedRoutes": true

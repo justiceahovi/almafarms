@@ -11,6 +11,7 @@ import {
   verifyCodeSchema,
 } from '@almafarms/shared';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -118,6 +119,7 @@ function Banner() {
   const { top } = useSafeAreaInsets();
   return (
     <View style={[styles.banner, { paddingTop: top + 32 }]}>
+      <StatusBar style="light" />
       <Text style={styles.headline}>Invest in Ghana’s farms with Almafarms</Text>
       <Text style={styles.tagline}>
         Back maize, sorghum, soybean and yam fields. Your money and reports in one place.

@@ -40,6 +40,16 @@ No SMS is sent in development (`SMS_PROVIDER=console`). The app shows the code o
 
 Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e` (needs `services:up`), `pnpm build`.
 
+To install the app itself on an Android phone connected by USB, which fingerprint unlock needs:
+
+```sh
+adb reverse tcp:8081 tcp:8081
+adb reverse tcp:4000 tcp:4000
+EXPO_PUBLIC_API_URL=http://localhost:4000 pnpm --filter @almafarms/mobile exec expo run:android
+```
+
+This needs Android Studio's SDK and about 12 GB of free disk space. If space or memory is short, build in `apps/mobile/android` with `./gradlew app:assembleDebug --max-workers=2 -PreactNativeArchitectures=arm64-v8a` instead.
+
 Change the database by editing `apps/api/prisma/schema.prisma` and running `pnpm db:migrate`. Commit the migration it writes. The end-to-end tests use their own database, `almafarms_test`, and empty it on every run.
 
 ## Access and audit rules for new code

@@ -9,6 +9,7 @@ next-env.d.ts
 apps/api/src/generated/
 apps/mobile/ios/
 apps/mobile/android/
+.cxx/
 
 # Secrets and local settings
 .env

@@ -3,7 +3,7 @@
 Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they are done and add the date. Spec: [SPEC.md](SPEC.md)
 
 **Last updated:** 2026-12-12
-**Current phase:** Phase 1, Accounts, roles and audit (built and tested locally; needs a try on a real phone and an SMS provider). Phase 0 hosting items are on hold while development stays local
+**Current phase:** Phase 1, Accounts, roles and audit (built and tested locally; and tried on an Android phone; needs an SMS provider). Phase 0 hosting items are on hold while development stays local
 
 ## Summary
 
@@ -32,7 +32,7 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 - [x] 2026-12-12: Shared tooling: TypeScript strict, ESLint, Prettier, zod
 - [x] 2026-12-12: NestJS skeleton with Postgres, migrations, Redis worker
 - [x] 2026-12-12: Next.js admin skeleton
-- [x] 2026-12-12: Expo app skeleton with tabs (bundles for Android and iOS and checked in a browser, not yet opened on a phone)
+- [x] 2026-12-12: Expo app skeleton with tabs (bundles for Android and iOS and checked in a browser, opened on an Android phone the same day)
 - [x] 2026-12-12: Docker Compose with TLS proxy (run locally with a test certificate)
 - [ ] VPS provisioned and hardened, domain set. Script written, never run: `infra/vps/setup.sh`. On hold: development stays local for now
 - [ ] CI: lint, type check, test, build, deploy to staging. Checks run on GitHub. Image publishing and deploy start only when the `STAGING_HOST` variable is set
@@ -44,7 +44,7 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 - [x] 2026-12-12: users, audit_log, settings tables (plus sessions, refresh tokens, codes and staff invites)
 - [ ] Investor sign-up with SMS one-time code. Built and tested on 2026-12-12 with the code shown on screen. Real SMS needs a provider
 - [x] 2026-12-12: Sign-in, refresh rotation, sign-out everywhere, password reset
-- [ ] Biometric unlock in the app. Built on 2026-12-12 with a password fallback. Needs a try on a real phone
+- [x] 2026-12-12: Biometric unlock in the app, with a password fallback (fingerprint tried on a Galaxy A07; the password fallback tried in a browser only; no iPhone yet)
 - [x] 2026-12-12: Staff invite and mandatory 2FA
 - [x] 2026-12-12: Role guards on admin endpoints
 - [x] 2026-12-12: Audit log interceptor, and a database trigger that refuses edits and deletes
