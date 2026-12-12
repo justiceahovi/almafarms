@@ -1,5 +1,5 @@
 import type { AuditEntry, AuditPage } from '@almafarms/shared';
-import { auditQuerySchema } from '@almafarms/shared';
+import { auditQuerySchema, formatGhs } from '@almafarms/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { api } from '@/lib/api';
@@ -14,6 +14,10 @@ const GROUPS = [
   { value: 'staff.', label: 'Staff and roles' },
   { value: 'profile.', label: 'Investor details' },
   { value: 'kyc.', label: 'Identity checks' },
+  { value: 'deposit.', label: 'Deposits' },
+  { value: 'cycle.', label: 'Cycles' },
+  { value: 'plan.', label: 'Plans' },
+  { value: 'settings.', label: 'Settings' },
 ];
 
 const LABELS: Record<string, string> = {
@@ -39,6 +43,21 @@ const LABELS: Record<string, string> = {
   'kyc.approved': 'Approved identity',
   'kyc.rejected': 'Rejected identity',
   'kyc.more_info': 'Asked for more information',
+  'deposit.receipt_uploaded': 'Uploaded a receipt',
+  'deposit.receipt_viewed': 'Opened a receipt',
+  'deposit.receipt_set_aside': 'Set a receipt aside',
+  'deposit.recorded': 'Recorded a deposit',
+  'deposit.matched': 'Matched a deposit to an investor',
+  'deposit.confirmed': 'Confirmed a deposit, balance credited',
+  'deposit.rejected': 'Rejected a deposit',
+  'cycle.created': 'Created a cycle',
+  'cycle.updated': 'Changed a cycle',
+  'cycle.opened': 'Opened a cycle',
+  'cycle.closed': 'Closed a cycle',
+  'plan.updated': 'Changed a plan, new version',
+  'plan.activated': 'Made a plan available',
+  'plan.deactivated': 'Made a plan unavailable',
+  'settings.bank_account_changed': 'Changed the company bank account',
   'request.unlabelled': 'Change without a description',
 };
 
@@ -155,8 +174,13 @@ export default async function AuditPageView({ searchParams }: { searchParams: Pr
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const show = (value: unknown): string =>
-  typeof value === 'string' ? value : (JSON.stringify(value) ?? 'none');
+/** Money is stored as a whole number of pesewas, in fields that say so. */
+const show = (value: unknown, key = ''): string =>
+  key.endsWith('Pesewas') && typeof value === 'number'
+    ? formatGhs(value)
+    : typeof value === 'string'
+      ? value
+      : (JSON.stringify(value) ?? 'none');
 
 /** One line per field: "role: ops to finance". Fields that did not change are left out. */
 function Details({ entry }: { entry: AuditEntry }) {
@@ -169,13 +193,13 @@ function Details({ entry }: { entry: AuditEntry }) {
     <ul className={styles.details}>
       {keys.map((key) => (
         <li key={key}>
-          <span className="muted">{key}:</span>{' '}
+          <span className="muted">{key.replace(/Pesewas$/, '')}:</span>{' '}
           {key in before ? (
             <>
-              {show(before[key])} <span className="muted">to</span> {show(after[key])}
+              {show(before[key], key)} <span className="muted">to</span> {show(after[key], key)}
             </>
           ) : (
-            show(after[key])
+            show(after[key], key)
           )}
         </li>
       ))}

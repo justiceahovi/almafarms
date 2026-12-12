@@ -81,6 +81,9 @@ textarea {
 }
 
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 2.75rem;
   padding: 0 1.125rem;
   font-weight: 600;
@@ -88,6 +91,7 @@ textarea {
   background: var(--brand-fill);
   border: 1.5px solid var(--brand-fill);
   border-radius: 0.625rem;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -97,9 +101,14 @@ textarea {
   border-color: var(--brand);
 }
 
+input[type='file'],
 textarea {
   padding-block: 0.625rem;
   resize: vertical;
+}
+
+input {
+  accent-color: var(--brand-fill);
 }
 
 .button.danger {
@@ -242,4 +251,38 @@ tbody tr:last-child > * {
   color: #fff;
   background: var(--brand-fill);
   border-color: var(--brand-fill);
+}
+
+/* Cards side by side while they fit. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+
+/* Short inputs side by side while they fit. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+.pageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+details[open] > summary {
+  margin-bottom: 1rem;
 }

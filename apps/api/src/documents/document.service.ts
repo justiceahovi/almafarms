@@ -50,9 +50,7 @@ export class DocumentService {
             ownerId: user.id,
             kind,
             storageKey,
-            contentType,
-            size: content.length,
-            sha256: createHash('sha256').update(content).digest('hex'),
+            ...describe(content, contentType),
           },
         });
         await this.audit.record(db, {
@@ -65,6 +63,36 @@ export class DocumentService {
       });
       await Promise.all(replaced.map((old) => this.discard(old.storageKey)));
       return document;
+    } catch (error) {
+      await this.discard(storageKey);
+      throw error;
+    }
+  }
+
+  /** Proof of a bank transfer, from the investor or from staff who got it another way. */
+  async uploadReceipt(owner: User, body: AsyncIterable<Buffer>): Promise<Document> {
+    const content = await readLimited(body);
+    const contentType = detectFileType(content);
+    if (!contentType) throw badRequest('unsupported_file', 'Use a photo (JPG or PNG) or a PDF');
+    const storageKey = randomUUID();
+    await this.store.write(storageKey, content);
+    try {
+      return await this.prisma.$transaction(async (db) => {
+        const document = await db.document.create({
+          data: {
+            ownerId: owner.id,
+            kind: 'deposit_receipt',
+            ...describe(content, contentType),
+            storageKey,
+          },
+        });
+        await this.audit.record(db, {
+          action: 'deposit.receipt_uploaded',
+          entity: 'user',
+          entityId: owner.id,
+        });
+        return document;
+      });
     } catch (error) {
       await this.discard(storageKey);
       throw error;
@@ -85,7 +113,8 @@ export class DocumentService {
     if (!document) throw notFound('This link has expired. Reload the page and try again.');
     const content = await this.store.read(document.storageKey);
     await this.audit.record(this.prisma, {
-      action: 'kyc.document_viewed',
+      action:
+        document.kind === 'deposit_receipt' ? 'deposit.receipt_viewed' : 'kyc.document_viewed',
       entity: 'user',
       entityId: document.ownerId,
       after: { kind: document.kind },
@@ -100,6 +129,12 @@ export class DocumentService {
     });
   }
 }
+
+const describe = (content: Buffer, contentType: string) => ({
+  contentType,
+  size: content.length,
+  sha256: createHash('sha256').update(content).digest('hex'),
+});
 
 /** Stops reading at the limit, whatever size the sender announced. */
 async function readLimited(body: AsyncIterable<Buffer>): Promise<Buffer> {

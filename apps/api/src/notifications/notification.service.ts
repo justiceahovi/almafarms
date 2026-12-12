@@ -1,9 +1,16 @@
-import type { Notification, NotificationKind, NotificationList } from '@almafarms/shared';
+import {
+  type Notification,
+  type NotificationKind,
+  type NotificationList,
+  formatGhs,
+} from '@almafarms/shared';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-type Payload = Partial<Record<'reason' | 'depositReference', string>>;
+type Payload = Partial<
+  Record<'reason' | 'depositReference', string> & Record<'amountPesewas' | 'balancePesewas', number>
+>;
 
 const TEXT: Record<NotificationKind, (payload: Payload) => Pick<Notification, 'title' | 'body'>> = {
   kyc_approved: ({ depositReference }) => ({
@@ -16,6 +23,14 @@ const TEXT: Record<NotificationKind, (payload: Payload) => Pick<Notification, 't
   }),
   kyc_more_info: ({ reason }) => ({
     title: 'We need something more from you',
+    body: reason ?? '',
+  }),
+  deposit_credited: ({ amountPesewas = 0, balancePesewas = 0 }) => ({
+    title: 'Deposit credited',
+    body: `${formatGhs(amountPesewas)} was added. Your balance is ${formatGhs(balancePesewas)}.`,
+  }),
+  receipt_not_used: ({ reason }) => ({
+    title: 'We could not use your receipt',
     body: reason ?? '',
   }),
 };

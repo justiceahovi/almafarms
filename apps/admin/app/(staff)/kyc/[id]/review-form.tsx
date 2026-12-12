@@ -3,7 +3,6 @@
 import type { KycCase } from '@almafarms/shared';
 import { useState, useTransition } from 'react';
 import { reviewCase } from './actions';
-import styles from './case.module.css';
 
 type Decision = Parameters<typeof reviewCase>[1];
 
@@ -55,7 +54,7 @@ export function ReviewForm({ kyc }: { kyc: KycCase }) {
           {error}
         </p>
       )}
-      <div className={styles.actions}>
+      <div className="actions">
         {!approved && (
           <button
             className="button"

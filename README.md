@@ -40,6 +40,8 @@ No SMS is sent in development (`SMS_PROVIDER=console`). The app shows the code o
 
 Identity checks are made up in development (`KYC_PROVIDER=test`) and need the worker running. A Ghana Card number that ends in 9 fails the check, every other one passes. Only staff with the Operations role can review them, so invite one from the admin site.
 
+To try a deposit: a super admin enters a made-up company account under "Bank account", a Finance person records the deposit, and the super admin confirms it. The investor needs an approved identity check first.
+
 Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e` (needs `services:up`), `pnpm build`.
 
 To install the app itself on an Android phone connected by USB, which fingerprint unlock needs:

@@ -3,7 +3,7 @@
 Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they are done and add the date. Spec: [SPEC.md](SPEC.md)
 
 **Last updated:** 2026-12-12
-**Current phase:** Phase 2, Investor profile and KYC (built and tested locally with made-up identity results; needs a KYC provider). Phase 1 still needs an SMS provider. Phase 0 hosting items are on hold while development stays local
+**Current phase:** Phase 3, Cycles, plans and deposits (built and tested locally; needs the company bank account and the final terms). Phase 2 still needs a KYC provider and Phase 1 an SMS provider. Phase 0 hosting items are on hold while development stays local
 
 ## Summary
 
@@ -12,7 +12,7 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 | 0. Foundation | In progress | 2026-12-12 | |
 | 1. Accounts, roles and audit | In progress | 2026-12-12 | |
 | 2. Investor profile and KYC | In progress | 2026-12-12 | |
-| 3. Cycles, plans and deposits | Not started | | |
+| 3. Cycles, plans and deposits | In progress | 2026-12-12 | |
 | 4. Allocating to plans | Not started | | |
 | 5. Reports, notifications and support | Not started | | |
 | 6. Earnings and payouts | Blocked: return model | | |
@@ -64,15 +64,15 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 
 ## Phase 3: Cycles, plans and deposits
 
-- [ ] cycles, plans, deposits, ledger_entries tables
-- [ ] Admin: cycles
-- [ ] Admin: plans and versioned terms
-- [ ] App: Fund my account screen
-- [ ] Admin: record deposit
-- [ ] Two-person confirm writes ledger credit
-- [ ] Unmatched deposits queue
-- [ ] Balance shown in the app
-- [ ] Deposit credited notification
+- [x] 2026-12-12: cycles, plans, deposits, ledger_entries tables. The database itself refuses edits to the ledger and a credit without a confirmed deposit
+- [x] 2026-12-12: Admin: cycles
+- [ ] Admin: plans and versioned terms. Built on 2026-12-12 with draft texts. The final terms and risk notice come from the legal adviser
+- [ ] App: Fund my account screen (called Deposit). Built on 2026-12-12 and tried in a browser, not yet on a phone. Shows bank details once a super admin enters the company's account
+- [x] 2026-12-12: Admin: record deposit, with a receipt from the investor or from staff
+- [x] 2026-12-12: Two-person confirm writes ledger credit
+- [x] 2026-12-12: Unmatched deposits queue
+- [x] 2026-12-12: Balance shown in the app
+- [ ] Deposit credited notification. Shown in the app since 2026-12-12. Push needs Expo and Firebase accounts
 
 ## Phase 4: Allocating to plans
 
@@ -145,3 +145,8 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 | 2026-12-12 | Staff cannot approve when the provider's result is not a pass, also not in the database. An approved investor can be asked for more, which stops new investments until they are approved again. The deposit reference stays the same. |
 | 2026-12-12 | The app follows the v3 design: Inter only, navy and emerald, and 4 tabs (Home, Discover, Activity, Profile) in place of the 5 in the spec. |
 | 2026-12-12 | Staff two-factor sign-in is off in development, at Jay's request (`STAFF_TWO_FACTOR=off` in `apps/api/.env`). It is on by default and production refuses to start without it. Accounts set up while it was off need a new invite link before they can sign in where it is on. |
+| 2026-12-12 | Finance records and matches deposits. Another Finance person or a super admin confirms. Whoever recorded or matched a deposit cannot confirm it, also not in the database. Anyone of them can reject it, with a reason. |
+| 2026-12-12 | A bank reference can be recorded once, unless the first entry was rejected. Capitals and spaces in it do not matter. |
+| 2026-12-12 | A confirmed deposit cannot be changed or removed. A wrong one needs a correcting ledger entry, and there is no screen for that yet. |
+| 2026-12-12 | One super admin can change the company bank account alone, and it shows in the audit log. Worth asking for a second person before real money comes in. |
+| 2026-12-12 | Investors see a deposit as Pending once it is recorded, and as Credited once it is confirmed. They never see rejected entries or the name of the payer. |

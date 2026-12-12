@@ -1,12 +1,20 @@
 import { Badge } from '@/components/badge';
+import { BalanceCard } from '@/components/balance-card';
 import { Icon } from '@/components/icon';
 import { LoadState } from '@/components/load-state';
-import { ReferenceCard } from '@/components/reference-card';
+import { Row } from '@/components/row';
 import { Body, Button, Card, Heading, Screen, Title } from '@/components/ui';
+import { formatDay } from '@/lib/input';
 import { KYC_TEXT } from '@/lib/kyc';
 import { useAppTheme } from '@/lib/theme';
+import { useHiddenBalance } from '@/lib/use-hidden-balance';
 import { useLoad } from '@/lib/use-load';
-import type { KycOverview, NotificationList } from '@almafarms/shared';
+import {
+  type Funding,
+  type KycOverview,
+  type NotificationList,
+  formatGhs,
+} from '@almafarms/shared';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -21,12 +29,14 @@ export default function HomeScreen() {
   const router = useRouter();
   const { colors, extra } = useAppTheme();
   const { data: kyc, error, reload } = useLoad<KycOverview>('me/kyc');
+  const { data: funding, ...money } = useLoad<Funding>('me/funding');
+  const [hidden, setHidden] = useHiddenBalance();
   const inbox = useLoad<NotificationList>('me/notifications');
   const unread = inbox.data?.unread ?? 0;
   const text = kyc && KYC_TEXT[kyc.status];
 
   return (
-    <Screen tab onRefresh={() => Promise.all([reload(), inbox.reload()])}>
+    <Screen tab onRefresh={() => Promise.all([reload(), money.reload(), inbox.reload()])}>
       <View style={styles.top}>
         <View style={styles.fill}>
           <Title>{greeting(kyc?.profile.fullName)}</Title>
@@ -45,8 +55,31 @@ export default function HomeScreen() {
       </View>
 
       {!text && <LoadState error={error} retry={reload} />}
-      {kyc?.depositReference && <ReferenceCard reference={kyc.depositReference} />}
-      {kyc && text && (
+      {funding && (funding.depositReference ?? funding.history.length > 0) && (
+        <>
+          <BalanceCard funding={funding} hidden={hidden} onHide={setHidden} />
+          <Button
+            label="Deposit"
+            onPress={() => {
+              router.push('/deposit');
+            }}
+          />
+          <Card>
+            <Heading>Ready to invest</Heading>
+            <Row
+              title={hidden ? 'Amount hidden' : formatGhs(funding.balancePesewas)}
+              detail={
+                funding.cycle
+                  ? `${funding.cycle.name} is open until ${formatDay(funding.cycle.closesOn)}`
+                  : 'No cycle is open right now'
+              }
+              icon="activity"
+            />
+          </Card>
+        </>
+      )}
+      {text && !funding && money.error && <LoadState error={money.error} retry={money.reload} />}
+      {kyc && text && kyc.status !== 'approved' && (
         <Card>
           <Badge tone={text.tone}>{text.label}</Badge>
           <Heading>Identity check</Heading>
@@ -62,10 +95,6 @@ export default function HomeScreen() {
           )}
         </Card>
       )}
-      <Card>
-        <Heading>Your investments</Heading>
-        <Body muted>Your balance and investments will appear here.</Body>
-      </Card>
     </Screen>
   );
 }

@@ -1,6 +1,5 @@
 import { LoadState } from '@/components/load-state';
 import { Body, Button, Choice, Field, Notice, Screen, Title } from '@/components/ui';
-import { parsePesewas, pesewasInput } from '@/lib/input';
 import { session } from '@/lib/session';
 import { useLoad } from '@/lib/use-load';
 import { check, useSubmit } from '@/lib/use-submit';
@@ -13,6 +12,8 @@ import {
   SOURCE_OF_FUNDS_LABELS,
   type SourceOfFunds,
   incomeDetailsSchema,
+  parsePesewas,
+  pesewasInput,
 } from '@almafarms/shared';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';

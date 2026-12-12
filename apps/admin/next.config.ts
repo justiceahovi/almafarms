@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   // The workspace root, so shared packages are copied into the standalone build.
   outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
   poweredByHeader: false,
+  // Receipts can be up to 10 MB, plus the rest of the form.
+  experimental: { serverActions: { bodySizeLimit: '11mb' }, proxyClientMaxBodySize: '11mb' },
   headers: () =>
     Promise.resolve([
       {

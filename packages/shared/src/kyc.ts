@@ -201,7 +201,13 @@ export interface KycCase extends KycQueueItem {
   latest: boolean;
 }
 
-export const NOTIFICATION_KINDS = ['kyc_approved', 'kyc_rejected', 'kyc_more_info'] as const;
+export const NOTIFICATION_KINDS = [
+  'kyc_approved',
+  'kyc_rejected',
+  'kyc_more_info',
+  'deposit_credited',
+  'receipt_not_used',
+] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 export interface Notification {
   id: string;

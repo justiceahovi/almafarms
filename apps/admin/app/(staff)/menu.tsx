@@ -9,6 +9,10 @@ import styles from './shell.module.css';
 const ITEMS: { href: string; label: string; roles?: Role[] }[] = [
   { href: '/', label: 'Dashboard' },
   { href: '/kyc', label: 'Identity checks', roles: ['ops'] },
+  { href: '/deposits', label: 'Deposits', roles: ['finance', 'super_admin'] },
+  { href: '/cycles', label: 'Cycles', roles: ['super_admin'] },
+  { href: '/plans', label: 'Plans', roles: ['super_admin'] },
+  { href: '/bank-account', label: 'Bank account', roles: ['super_admin'] },
   { href: '/staff', label: 'Staff and roles', roles: ['super_admin'] },
   { href: '/audit', label: 'Audit log', roles: ['super_admin'] },
 ];

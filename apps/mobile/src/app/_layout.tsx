@@ -72,6 +72,7 @@ function RootLayout() {
         <Stack.Protected guard={status === 'open'} redirectTo={start}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="change-password" />
+          <Stack.Screen name="deposit" />
           <Stack.Screen name="notifications" />
           <Stack.Screen name="verify/index" />
           <Stack.Screen name="verify/details" />

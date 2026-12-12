@@ -9,7 +9,8 @@ import {
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { Fact, Facts } from '@/components/facts';
+import { FileLink } from '@/components/file-link';
 import { ApiFailure, api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { RESULT, STATUS } from '../labels';
@@ -68,15 +69,7 @@ export default async function KycCasePage({ params }: { params: Promise<{ id: st
         <ul className={styles.photos}>
           {kyc.documents.map((document) => (
             <li key={document.id}>
-              <a href={`/documents/${document.link}`} target="_blank" rel="noreferrer">
-                {document.contentType.startsWith('image/') ? (
-                  // Private and shown once, so it must not go through the image optimiser's cache.
-                  <img src={`/documents/${document.link}`} alt={DOCUMENT_LABELS[document.kind]} />
-                ) : (
-                  <span className={styles.file}>Download PDF</span>
-                )}
-                {DOCUMENT_LABELS[document.kind]}
-              </a>
+              <FileLink file={document} label={DOCUMENT_LABELS[document.kind]} />
             </li>
           ))}
         </ul>
@@ -86,13 +79,13 @@ export default async function KycCasePage({ params }: { params: Promise<{ id: st
         </p>
       </section>
 
-      <div className={styles.columns}>
+      <div className="columns">
         <section className="card stack" aria-labelledby="result">
           <h2 id="result">Provider’s result</h2>
           <p>
             <span className={`badge ${RESULT[kyc.result].tone}`}>{RESULT[kyc.result].label}</span>
           </p>
-          <dl className={styles.facts}>
+          <Facts>
             {Object.entries(kyc.checks).map(([name, passed]) => (
               <Fact key={name} name={CHECK_LABELS[name] ?? name}>
                 {passed ? 'Yes' : <strong>No</strong>}
@@ -102,11 +95,11 @@ export default async function KycCasePage({ params }: { params: Promise<{ id: st
             <Fact name="Card used by another investor">
               {kyc.duplicateCard ? <strong>Yes</strong> : 'No'}
             </Fact>
-          </dl>
+          </Facts>
         </section>
         <section className="card stack" aria-labelledby="person">
           <h2 id="person">Person</h2>
-          <dl className={styles.facts}>
+          <Facts>
             <Fact name="Full name">{profile.fullName}</Fact>
             <Fact name="Date of birth">
               {profile.dateOfBirth && `${profile.dateOfBirth} (age ${ageOn(profile.dateOfBirth)})`}
@@ -118,11 +111,11 @@ export default async function KycCasePage({ params }: { params: Promise<{ id: st
             <Fact name="Next of kin">
               {profile.nextOfKinName} ({profile.nextOfKinRelationship}), {profile.nextOfKinPhone}
             </Fact>
-          </dl>
+          </Facts>
         </section>
         <section className="card stack" aria-labelledby="money">
           <h2 id="money">Money</h2>
-          <dl className={styles.facts}>
+          <Facts>
             <Fact name="Investor type">{INVESTOR_TYPE_LABELS[kyc.investorType]}</Fact>
             <Fact name="Yearly income">{formatGhs(profile.annualIncomePesewas ?? 0)}</Fact>
             <Fact name="Other crowdfunding, last 12 months">
@@ -131,7 +124,7 @@ export default async function KycCasePage({ params }: { params: Promise<{ id: st
             <Fact name="Source of funds">
               {profile.sourceOfFunds && SOURCE_OF_FUNDS_LABELS[profile.sourceOfFunds]}
             </Fact>
-          </dl>
+          </Facts>
           {kyc.investorType === 'qualified' && (
             <p className="muted">
               Approving also accepts the proof of qualified status, which lifts the 10% income
@@ -142,14 +135,5 @@ export default async function KycCasePage({ params }: { params: Promise<{ id: st
       </div>
       {open && <ReviewForm key={kyc.status} kyc={kyc} />}
     </>
-  );
-}
-
-function Fact({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt>{name}</dt>
-      <dd>{children}</dd>
-    </div>
   );
 }

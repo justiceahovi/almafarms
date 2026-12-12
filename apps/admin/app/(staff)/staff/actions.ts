@@ -1,28 +1,15 @@
 'use server';
 
 import type { StaffInvite, StaffMember } from '@almafarms/shared';
-import { unstable_rethrow } from 'next/navigation';
-import { revalidatePath } from 'next/cache';
-import { ApiFailure, api } from '@/lib/api';
+import { api } from '@/lib/api';
+import { type ActionResult, attempt } from '@/lib/attempt';
 
-export interface StaffResult {
-  error?: string;
+export interface StaffResult extends ActionResult {
   invite?: StaffInvite;
 }
 
 // The API checks that the person is a super admin. Nothing here is trusted.
-async function run(work: () => Promise<StaffResult>): Promise<StaffResult> {
-  try {
-    const result = await work();
-    revalidatePath('/staff');
-    return result;
-  } catch (error) {
-    unstable_rethrow(error);
-    if (error instanceof ApiFailure) return { error: error.message };
-    console.error(error);
-    return { error: 'We could not reach the server. Try again in a moment.' };
-  }
-}
+const run = (work: () => Promise<StaffResult>): Promise<StaffResult> => attempt('/staff', work);
 
 export async function inviteStaff(_: StaffResult, form: FormData): Promise<StaffResult> {
   return run(async () => ({

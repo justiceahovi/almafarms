@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { formatDateInput, fromIsoDate, parsePesewas, pesewasInput, toIsoDate } from './input';
+import { formatDay, formatDateInput, fromIsoDate, toIsoDate } from './input';
 
 it('turns a typed date into the one the server wants, and back', () => {
   expect(['2', '280', '28021990', '28/02/1990'].map(formatDateInput)).toEqual([
@@ -14,13 +14,7 @@ it('turns a typed date into the one the server wants, and back', () => {
   expect(fromIsoDate(null)).toBe('');
 });
 
-it('reads amounts without rounding', () => {
-  expect(parsePesewas('12,000')).toBe(1_200_000);
-  expect(parsePesewas('0.1')).toBe(10);
-  expect(parsePesewas('19.99')).toBe(1999);
-  expect(parsePesewas('1.999')).toBeNaN();
-  expect(parsePesewas('-5')).toBeNaN();
-  expect(parsePesewas('')).toBeNaN();
-  expect(pesewasInput(1_200_050)).toBe('12000.50');
-  expect(pesewasInput(1_200_000)).toBe('12000');
+it('writes days in words', () => {
+  expect(formatDay('2026-12-01')).toBe('1 Dec 2026');
+  expect(formatDay('2026-12-31T23:30:00.000Z')).toBe('31 Dec 2026');
 });

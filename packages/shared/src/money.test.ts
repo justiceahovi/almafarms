@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatGhs, ghsToPesewas } from './money.js';
+import { formatGhs, ghsToPesewas, parsePesewas, pesewasInput } from './money.js';
 
 describe('ghsToPesewas', () => {
   it('converts whole and fractional amounts exactly', () => {
@@ -24,4 +24,15 @@ describe('formatGhs', () => {
   it('refuses fractions of a pesewa', () => {
     expect(() => formatGhs(1.5)).toThrow(RangeError);
   });
+});
+
+it('reads typed amounts without rounding', () => {
+  expect(parsePesewas('12,000')).toBe(1_200_000);
+  expect(parsePesewas('0.1')).toBe(10);
+  expect(parsePesewas('19.99')).toBe(1999);
+  expect(parsePesewas('1.999')).toBeNaN();
+  expect(parsePesewas('-5')).toBeNaN();
+  expect(parsePesewas('')).toBeNaN();
+  expect(pesewasInput(1_200_050)).toBe('12000.50');
+  expect(pesewasInput(1_200_000)).toBe('12000');
 });

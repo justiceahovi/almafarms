@@ -1,13 +1,9 @@
 import { fonts, navy } from '@/lib/theme';
-import { setStringAsync } from 'expo-clipboard';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Icon } from './icon';
+import { StyleSheet, Text, View } from 'react-native';
+import { CopyButton } from './copy-button';
 
 /** The investor's own reference for bank transfers. */
 export function ReferenceCard({ reference }: { reference: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = () => void setStringAsync(reference).then(setCopied);
   return (
     <View style={styles.card}>
       <Text style={styles.small}>Your deposit reference</Text>
@@ -15,17 +11,12 @@ export function ReferenceCard({ reference }: { reference: string }) {
         <Text selectable style={styles.reference}>
           {reference}
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Copy deposit reference"
-          onPress={copy}
-          style={styles.copy}
-        >
-          <Icon name={copied ? 'check' : 'copy'} color={navy.text} size={18} />
-          <Text accessibilityLiveRegion="polite" style={styles.copyLabel}>
-            {copied ? 'Copied' : 'Copy'}
-          </Text>
-        </Pressable>
+        <CopyButton
+          value={reference}
+          label="deposit reference"
+          color={navy.text}
+          borderColor={navy.muted}
+        />
       </View>
       <Text style={styles.small}>Quote it on every bank transfer.</Text>
     </View>
@@ -45,15 +36,4 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     color: navy.text,
   },
-  copy: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: navy.muted,
-    borderRadius: 999,
-  },
-  copyLabel: { fontFamily: fonts.strong, fontSize: 14, color: navy.text },
 });

@@ -19,6 +19,7 @@ export class ApiFailure extends Error {
 interface Options {
   method?: 'GET' | 'POST' | 'PATCH';
   body?: unknown;
+  file?: Blob;
   /** For sign-in pages, where a 401 is an answer and not an ended session. */
   anonymous?: boolean;
 }

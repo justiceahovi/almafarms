@@ -50,8 +50,17 @@ model User {
   profile       InvestorProfile?
   kycChecks     KycCheck[]       @relation("kycInvestor")
   kycReviews    KycCheck[]       @relation("kycReviewer")
-  documents     Document[]
+  documents     Document[]       @relation("owner")
   notifications Notification[]
+
+  planVersions     PlanVersion[]
+  deposits         Deposit[]     @relation("depositInvestor")
+  depositsRecorded Deposit[]     @relation("depositRecorder")
+  depositsMatched  Deposit[]     @relation("depositMatcher")
+  depositsDecided  Deposit[]     @relation("depositDecider")
+  receiptsClosed   Document[]    @relation("receiptCloser")
+  ledgerEntries    LedgerEntry[] @relation("ledgerInvestor")
+  ledgerCreated    LedgerEntry[] @relation("ledgerCreator")
 
   @@index([role, status])
   @@map("users")
@@ -249,6 +258,7 @@ enum DocumentKind {
   ghana_card_back
   selfie
   qualified_proof
+  deposit_receipt
 }
 
 /// The file itself is encrypted in document storage, under storage_key.
@@ -262,9 +272,14 @@ model Document {
   /// Of the file before encryption.
   sha256      String
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Receipts only: staff set it aside because it belongs to no deposit.
+  closedAt    DateTime?    @map("closed_at") @db.Timestamptz(3)
+  closedBy    String?      @map("closed_by") @db.Uuid
 
-  owner     User       @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  owner     User       @relation("owner", fields: [ownerId], references: [id], onDelete: Restrict)
+  closer    User?      @relation("receiptCloser", fields: [closedBy], references: [id], onDelete: Restrict)
   kycChecks KycCheck[]
+  deposits  Deposit[]
 
   @@index([ownerId, kind, id])
   @@map("documents")
@@ -283,4 +298,128 @@ model Notification {
 
   @@index([userId, id])
   @@map("notifications")
+}
+
+enum CycleStatus {
+  draft
+  open
+  closed
+  settled
+}
+
+/// One fundraising round. At most one is open at a time.
+model Cycle {
+  id            String      @id @default(uuid(7)) @db.Uuid
+  name          String      @unique
+  /// First and last day on which people can invest, in Ghana time.
+  opensOn       DateTime    @map("opens_on") @db.Date
+  closesOn      DateTime    @map("closes_on") @db.Date
+  targetPesewas BigInt      @map("target_pesewas")
+  status        CycleStatus @default(draft)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("cycles")
+}
+
+/// The name, amount and terms are in the newest version.
+model Plan {
+  id       String  @id @default(uuid(7)) @db.Uuid
+  position Int     @unique
+  active   Boolean @default(true)
+
+  versions PlanVersion[]
+
+  @@map("plans")
+}
+
+/// Never changed, so an investment keeps the terms it was made under.
+model PlanVersion {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  planId        String   @map("plan_id") @db.Uuid
+  version       Int
+  name          String
+  amountPesewas BigInt   @map("amount_pesewas")
+  terms         String
+  riskNotice    String   @map("risk_notice")
+  /// Null for the starting values.
+  createdBy     String?  @map("created_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  plan    Plan  @relation(fields: [planId], references: [id], onDelete: Restrict)
+  creator User? @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@unique([planId, version])
+  @@map("plan_versions")
+}
+
+enum DepositStatus {
+  /// Waits for a second staff member.
+  recorded
+  confirmed
+  /// Waits until Finance knows whose money it is.
+  unmatched
+  rejected
+}
+
+/// Money that arrived at the company's bank. Never deleted, and fixed once decided.
+model Deposit {
+  id                String        @id @default(uuid(7)) @db.Uuid
+  /// Shown to staff as DEP-00001.
+  number            Int           @unique @default(autoincrement())
+  investorId        String?       @map("investor_id") @db.Uuid
+  amountPesewas     BigInt        @map("amount_pesewas")
+  paidOn            DateTime      @map("paid_on") @db.Date
+  payerName         String        @map("payer_name")
+  /// From the bank statement, in capitals without spaces. The same one cannot be used twice.
+  bankReference     String        @map("bank_reference")
+  receiptDocumentId String?       @map("receipt_document_id") @db.Uuid
+  status            DepositStatus
+  recordedBy        String        @map("recorded_by") @db.Uuid
+  recordedAt        DateTime      @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  /// Who said whose money it is, when that was not known at first.
+  matchedBy         String?       @map("matched_by") @db.Uuid
+  matchedAt         DateTime?     @map("matched_at") @db.Timestamptz(3)
+  /// Who confirmed or rejected it.
+  decidedBy         String?       @map("decided_by") @db.Uuid
+  decidedAt         DateTime?     @map("decided_at") @db.Timestamptz(3)
+  /// The reason for a rejection, or a remark with a confirmation.
+  note              String?
+
+  investor    User?        @relation("depositInvestor", fields: [investorId], references: [id], onDelete: Restrict)
+  recorder    User         @relation("depositRecorder", fields: [recordedBy], references: [id], onDelete: Restrict)
+  matcher     User?        @relation("depositMatcher", fields: [matchedBy], references: [id], onDelete: Restrict)
+  decider     User?        @relation("depositDecider", fields: [decidedBy], references: [id], onDelete: Restrict)
+  receipt     Document?    @relation(fields: [receiptDocumentId], references: [id], onDelete: Restrict)
+  ledgerEntry LedgerEntry?
+
+  @@index([status, id])
+  @@index([investorId, id])
+  @@map("deposits")
+}
+
+enum LedgerType {
+  deposit
+  investment
+  refund
+  adjustment
+}
+
+/// Append-only. An investor's balance is the sum of their entries.
+model LedgerEntry {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  investorId    String     @map("investor_id") @db.Uuid
+  type          LedgerType
+  /// Positive adds to the balance, negative takes from it.
+  amountPesewas BigInt     @map("amount_pesewas")
+  depositId     String?    @unique @map("deposit_id") @db.Uuid
+  createdBy     String     @map("created_by") @db.Uuid
+  at            DateTime   @default(now()) @db.Timestamptz(3)
+
+  investor User     @relation("ledgerInvestor", fields: [investorId], references: [id], onDelete: Restrict)
+  creator  User     @relation("ledgerCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  deposit  Deposit? @relation(fields: [depositId], references: [id], onDelete: Restrict)
+
+  @@index([investorId, id])
+  @@map("ledger_entries")
 }

@@ -172,6 +172,8 @@ export class KycReviewController {
     return this.reviews.review(user, id, body);
   }
 
+  // A link works only for the staff member it was made for, who had to be allowed to see the case.
+  @Roles('ops', 'finance', 'super_admin')
   @Get('documents/:link')
   async document(
     @CurrentSession() { user }: SignedIn,

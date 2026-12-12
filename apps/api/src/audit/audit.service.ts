@@ -53,13 +53,7 @@ export class AuditService {
       include: { actor: { select: { id: true, name: true, email: true, role: true } } },
     });
     const page = rows.slice(0, query.limit);
-    const people = await this.prisma.user.findMany({
-      where: {
-        id: { in: page.flatMap((r) => (r.entity === 'user' && r.entityId ? [r.entityId] : [])) },
-      },
-      select: { id: true, name: true, email: true },
-    });
-    const names = new Map(people.map((person) => [person.id, person.name ?? person.email]));
+    const names = await this.namesOf(page);
     return {
       entries: page.map((row) => ({
         id: row.id.toString(),
@@ -75,5 +69,31 @@ export class AuditService {
       })),
       next: rows.length > query.limit ? (page.at(-1)?.id.toString() ?? null) : null,
     };
+  }
+
+  /** What the people, cycles and plans in these entries are called today. */
+  private async namesOf(
+    rows: { entity: string; entityId: string | null }[],
+  ): Promise<Map<string, string>> {
+    const ids = (entity: string) =>
+      rows.flatMap((row) => (row.entity === entity && row.entityId ? [row.entityId] : []));
+    const [people, cycles, plans] = await Promise.all([
+      this.prisma.user.findMany({
+        where: { id: { in: ids('user') } },
+        select: { id: true, name: true, email: true },
+      }),
+      this.prisma.cycle.findMany({ where: { id: { in: ids('cycle') } } }),
+      this.prisma.planVersion.findMany({
+        where: { planId: { in: ids('plan') } },
+        orderBy: { version: 'asc' },
+        select: { planId: true, name: true },
+      }),
+    ]);
+    return new Map([
+      ...people.map(({ id, name, email }) => [id, name ?? email] as const),
+      ...cycles.map(({ id, name }) => [id, name] as const),
+      // The newest version comes last and wins.
+      ...plans.map(({ planId, name }) => [planId, name] as const),
+    ]);
   }
 }

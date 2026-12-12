@@ -1,4 +1,5 @@
 import type {
+  DocumentKind,
   KycCase,
   KycQueueItem,
   KycQueuePage,
@@ -104,7 +105,7 @@ export class KycReviewService {
       documents: await Promise.all(
         check.documents.map(async (document) => ({
           id: document.id,
-          kind: document.kind,
+          kind: document.kind as DocumentKind,
           contentType: document.contentType,
           link: await this.documents.link(document, staff),
         })),

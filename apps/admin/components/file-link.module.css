@@ -1,0 +1,16 @@
+.link {
+  display: grid;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.file {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 15rem;
+  object-fit: contain;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+}

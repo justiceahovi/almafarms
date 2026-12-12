@@ -1,4 +1,6 @@
 import {
+  DOCUMENT_KINDS,
+  type DocumentKind,
   type InvestorProfile as ProfileView,
   type KycOverview,
   type contactDetailsSchema,
@@ -20,6 +22,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { KYC_QUEUE, KYC_SEND_JOB } from '../queue/queue.constants.js';
 import { latestCheck, lockInvestor } from './investor-state.js';
 import { KycProvider } from './kyc-provider.js';
+
+type KycDocument = Document & { kind: DocumentKind };
 
 export const toProfile = (profile: InvestorProfile | null): ProfileView => ({
   fullName: profile?.fullName ?? null,
@@ -179,11 +183,15 @@ export class KycService {
     });
   }
 
-  private newestDocuments(db: Prisma.TransactionClient, ownerId: string): Promise<Document[]> {
-    return db.document.findMany({
-      where: { ownerId },
+  private async newestDocuments(
+    db: Prisma.TransactionClient,
+    ownerId: string,
+  ): Promise<KycDocument[]> {
+    const documents = await db.document.findMany({
+      where: { ownerId, kind: { in: [...DOCUMENT_KINDS] } },
       orderBy: [{ kind: 'asc' }, { id: 'desc' }],
       distinct: ['kind'],
     });
+    return documents as KycDocument[];
   }
 }

@@ -11,12 +11,10 @@ export const toIsoDate = (text: string): string =>
 export const fromIsoDate = (date: string | null): string =>
   date ? date.split('-').reverse().join('/') : '';
 
-/** "12,000.50" becomes 1200050. NaN when it is not an amount. */
-export function parsePesewas(text: string): number {
-  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text.replace(/[,\s]/g, ''));
-  return match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : NaN;
-}
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 
-/** 1200050 becomes "12000.50", and whole cedis lose the ".00". */
-export const pesewasInput = (pesewas: number | null): string =>
-  pesewas === null ? '' : (pesewas / 100).toFixed(2).replace(/\.00$/, '');
+/** "2026-12-31" becomes "31 Dec 2026", the same on every phone. Ghana is on UTC. */
+export function formatDay(iso: string): string {
+  const [year = '', month = '', day = ''] = iso.slice(0, 10).split('-');
+  return `${Number(day)} ${MONTHS[Number(month) - 1] ?? ''} ${year}`;
+}

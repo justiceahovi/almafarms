@@ -9,18 +9,20 @@ interface RowProps {
   icon?: IconName;
   /** Filled in green, with a tick. */
   done?: boolean;
+  /** What the badge in `children` says, for people who cannot see it. */
+  status?: string;
   /** Without it the row is only text. */
   onPress?: (() => void) | undefined;
   children?: ReactNode;
 }
 
 /** One line of a list, with an icon tile. */
-export function Row({ title, detail, icon, done = false, onPress, children }: RowProps) {
+export function Row({ title, detail, icon, done = false, status, onPress, children }: RowProps) {
   const { colors, extra } = useAppTheme();
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={[title, detail, done && 'Done'].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, detail, status, done && 'Done'].filter(Boolean).join(', ')}
       disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}

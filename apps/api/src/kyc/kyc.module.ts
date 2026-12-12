@@ -19,5 +19,6 @@ import { KycService } from './kyc.service.js';
     KycService,
     NotificationService,
   ],
+  exports: [DocumentService, NotificationService],
 })
 export class KycModule {}

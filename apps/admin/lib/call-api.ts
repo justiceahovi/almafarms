@@ -4,9 +4,18 @@ const BASE = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
 export function callApi(
   path: string,
   from: Headers,
-  options: { method?: string; body?: unknown; token?: string | undefined } = {},
+  options: {
+    method?: string;
+    /** Sent as JSON. */
+    body?: unknown;
+    /** Sent as it is, instead of `body`. */
+    file?: Blob | undefined;
+    token?: string | undefined;
+  } = {},
 ): Promise<Response> {
-  const headers = new Headers({ 'Content-Type': 'application/json' });
+  const headers = new Headers({
+    'Content-Type': options.file ? 'application/octet-stream' : 'application/json',
+  });
   if (options.token) headers.set('Authorization', `Bearer ${options.token}`);
   // Without these the audit log would show this server instead of the person. Only the last
   // address was added by our own Caddy. Anything before it could be made up by the browser.
@@ -19,7 +28,8 @@ export function callApi(
     method: options.method ?? 'GET',
     headers,
     cache: 'no-store',
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(options.file ? 60_000 : 15_000),
     ...(options.body !== undefined && { body: JSON.stringify(options.body) }),
+    ...(options.file && { body: options.file }),
   });
 }
