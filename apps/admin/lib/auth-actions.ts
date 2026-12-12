@@ -1,6 +1,6 @@
 'use server';
 
-import type { InviteDetails, SessionTokens, StaffTicket } from '@almafarms/shared';
+import type { InviteDetails, SessionTokens, StaffSignIn } from '@almafarms/shared';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import QRCode from 'qrcode';
@@ -38,20 +38,23 @@ export async function signIn(state: SignInState, form: FormData): Promise<SignIn
     if (!state.ticket) {
       const email = text(form, 'email');
       try {
-        return await post<StaffTicket>('auth/staff/sign-in', {
+        const result = await post<StaffSignIn>('auth/staff/sign-in', {
           email,
           password: text(form, 'password'),
         });
+        if ('ticket' in result) return result;
+        await start(result);
       } catch (error) {
         return { email, error: messageOf(error) };
       }
+    } else {
+      await start(
+        await post<SessionTokens>('auth/staff/two-factor', {
+          ticket: state.ticket,
+          code: text(form, 'code'),
+        }),
+      );
     }
-    await start(
-      await post<SessionTokens>('auth/staff/two-factor', {
-        ticket: state.ticket,
-        code: text(form, 'code'),
-      }),
-    );
   } catch (error) {
     const expired = error instanceof ApiFailure && error.detail.code === 'ticket_expired';
     return { ...(!expired && { ticket: state.ticket }), error: messageOf(error) };
@@ -68,12 +71,13 @@ export async function signOut(): Promise<void> {
   redirect('/login');
 }
 
-export type InviteView = { error: string } | { details: InviteDetails; qr: string };
+export type InviteView = { error: string } | { details: InviteDetails; qr: string | null };
 
 export async function openInvite(token: string): Promise<InviteView> {
   try {
     const details = await post<InviteDetails>('auth/staff/invite', { token });
-    return { details, qr: await QRCode.toDataURL(details.totpUri, { width: 220, margin: 2 }) };
+    const uri = details.twoFactor?.uri;
+    return { details, qr: uri ? await QRCode.toDataURL(uri, { width: 220, margin: 2 }) : null };
   } catch (error) {
     return { error: messageOf(error) };
   }
@@ -91,7 +95,7 @@ export async function acceptInvite(
       await post<SessionTokens>('auth/staff/invite/accept', {
         token,
         password,
-        code: text(form, 'code'),
+        ...(form.has('code') && { code: text(form, 'code') }),
       }),
     );
   } catch (error) {

@@ -3,7 +3,7 @@ import {
   type CodeSent,
   type InviteDetails,
   type SessionTokens,
-  type StaffTicket,
+  type StaffSignIn,
   acceptInviteSchema,
   investorSignInSchema,
   inviteTokenSchema,
@@ -134,12 +134,12 @@ export class AuthController {
   }
 
   @Public()
-  @NotAudited('Only the password step. The second step is logged')
+  @NotAudited('Often only the password step. The service logs the sign-in itself')
   @HttpCode(200)
   @Post('auth/staff/sign-in')
   async staffSignIn(
     @Body(new ZodPipe(staffSignInSchema)) body: z.output<typeof staffSignInSchema>,
-  ): Promise<StaffTicket> {
+  ): Promise<StaffSignIn> {
     await this.limitAddress();
     return this.staff.signIn(body);
   }

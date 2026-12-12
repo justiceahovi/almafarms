@@ -262,10 +262,11 @@ describe('staff', () => {
   async function accept(invite: StaffInvite) {
     const details = await post<InviteDetails>('auth/staff/invite', { token: invite.token });
     const step = totpStep();
-    const spentCode = totpCode(details.totpSecret, step);
+    const { secret } = details.twoFactor!;
+    const spentCode = totpCode(secret, step);
     const body = { token: invite.token, password: PASSWORD, code: spentCode };
     const tokens = await post<SessionTokens>('auth/staff/invite/accept', body);
-    return { details, tokens, spentCode, nextCode: totpCode(details.totpSecret, step + 1) };
+    return { details, tokens, spentCode, nextCode: totpCode(secret, step + 1) };
   }
 
   const invite = (role: string) =>
@@ -312,7 +313,13 @@ describe('staff', () => {
       'auth.signed_in',
     ]);
     const stored = await prisma.user.findUniqueOrThrow({ where: { id: tokens.account.id } });
-    expect(stored.totpSecret).not.toContain(details.totpSecret);
+    expect(stored.totpSecret).not.toContain(details.twoFactor!.secret);
+  });
+
+  it('refuses an invite without a code', async () => {
+    const { token } = await invite('ops');
+    await post('auth/staff/invite', { token });
+    await post('auth/staff/invite/accept', { token, password: PASSWORD }, 400);
   });
 
   it('limits two-factor guesses', async () => {
@@ -398,7 +405,7 @@ describe('staff', () => {
     await get('me', tokens.accessToken, 401);
     await post('auth/staff/sign-in', { email: details.email, password: PASSWORD }, 401);
     const again = await accept(fresh);
-    expect(again.details.totpSecret).not.toBe(details.totpSecret);
+    expect(again.details.twoFactor!.secret).not.toBe(details.twoFactor!.secret);
   });
 
   it('refuses to change your own account, and survives two admins demoting each other', async () => {

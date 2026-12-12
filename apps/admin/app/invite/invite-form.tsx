@@ -30,7 +30,15 @@ export function InviteForm() {
   return <Setup token={token} details={view.details} qr={view.qr} />;
 }
 
-function Setup({ token, details, qr }: { token: string; details: InviteDetails; qr: string }) {
+function Setup({
+  token,
+  details,
+  qr,
+}: {
+  token: string;
+  details: InviteDetails;
+  qr: string | null;
+}) {
   const [state, submit, busy] = useActionState(acceptInvite.bind(null, token), {});
   const [passwords, setPasswords] = useState({ password: '', repeat: '' });
   const passwordField = (name: keyof typeof passwords) => ({
@@ -66,21 +74,27 @@ function Setup({ token, details, qr }: { token: string; details: InviteDetails; 
         Repeat the password
         <input {...passwordField('repeat')} />
       </label>
-      <div className="stack">
-        <h2>Two-step sign-in</h2>
-        <p>
-          Scan this with an authenticator app, such as Google Authenticator or Microsoft
-          Authenticator. You need a code from it every time you sign in.
-        </p>
-        {/* A data URL made for this page, so next/image has nothing to optimise. */}
-        <img src={qr} alt="QR code for your authenticator app" className={styles.qr} />
-        <details>
-          <summary>Cannot scan it?</summary>
-          <p>Enter this key in the app:</p>
-          <code className={styles.key}>{details.totpSecret.match(/.{4}/g)?.join(' ')}</code>
-        </details>
-      </div>
-      <CodeField label="6-digit code from the app" />
+      {details.twoFactor && qr && (
+        <>
+          <div className="stack">
+            <h2>Two-step sign-in</h2>
+            <p>
+              Scan this with an authenticator app, such as Google Authenticator or Microsoft
+              Authenticator. You need a code from it every time you sign in.
+            </p>
+            {/* A data URL made for this page, so next/image has nothing to optimise. */}
+            <img src={qr} alt="QR code for your authenticator app" className={styles.qr} />
+            <details>
+              <summary>Cannot scan it?</summary>
+              <p>Enter this key in the app:</p>
+              <code className={styles.key}>
+                {details.twoFactor.secret.match(/.{4}/g)?.join(' ')}
+              </code>
+            </details>
+          </div>
+          <CodeField label="6-digit code from the app" />
+        </>
+      )}
       {state.error && (
         <p className="notice bad" role="alert">
           {state.error}

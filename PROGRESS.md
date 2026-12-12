@@ -144,3 +144,4 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 | 2026-12-12 | Only the Operations role sees identity checks and documents, not super admins. One Ghana Card can be approved for one investor only. |
 | 2026-12-12 | Staff cannot approve when the provider's result is not a pass, also not in the database. An approved investor can be asked for more, which stops new investments until they are approved again. The deposit reference stays the same. |
 | 2026-12-12 | The app follows the v3 design: Inter only, navy and emerald, and 4 tabs (Home, Discover, Activity, Profile) in place of the 5 in the spec. |
+| 2026-12-12 | Staff two-factor sign-in is off in development, at Jay's request (`STAFF_TWO_FACTOR=off` in `apps/api/.env`). It is on by default and production refuses to start without it. Accounts set up while it was off need a new invite link before they can sign in where it is on. |

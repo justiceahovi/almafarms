@@ -100,7 +100,8 @@ export const staffTwoFactorSchema = z.object({ ticket: z.string().max(2048), cod
 export const inviteTokenSchema = z.object({ token: opaqueTokenSchema });
 export const acceptInviteSchema = inviteTokenSchema.extend({
   password: newPasswordSchema,
-  code: codeSchema,
+  /** Not needed when the API runs with two-factor sign-in turned off. */
+  code: codeSchema.optional(),
 });
 
 export const inviteStaffSchema = z.object({
@@ -151,13 +152,15 @@ export interface StaffTicket {
   ticket: string;
 }
 
+/** The session comes straight away when two-factor sign-in is turned off, in development. */
+export type StaffSignIn = StaffTicket | SessionTokens;
+
 export interface InviteDetails {
   name: string;
   email: string;
   role: StaffRole;
-  /** For authenticator apps that cannot scan. */
-  totpSecret: string;
-  totpUri: string;
+  /** Null when two-factor sign-in is turned off. The secret is for apps that cannot scan. */
+  twoFactor: { secret: string; uri: string } | null;
 }
 
 export interface StaffMember {

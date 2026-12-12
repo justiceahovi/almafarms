@@ -76,7 +76,7 @@ export class StaffService {
       const user = await this.findOther(db, actor, id);
       const role = input.role ?? user.role;
       const status = input.status ?? user.status;
-      if (input.status === 'active' && (!user.passwordHash || !user.totpSecret)) {
+      if (input.status === 'active' && !user.passwordHash) {
         throw conflict('needs_invite', 'This person has not finished signing up. Send a new link.');
       }
       if (role === user.role && status === user.status) return toMember(user);

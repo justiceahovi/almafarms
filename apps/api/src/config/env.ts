@@ -29,6 +29,8 @@ const envSchema = z
      * "none" turns off everything that needs an SMS, until a real provider is added.
      */
     SMS_PROVIDER: z.enum(['console', 'none']).default('none'),
+    /** Staff need a code from an authenticator app. "off" skips it, for development. */
+    STAFF_TWO_FACTOR: z.enum(['on', 'off']).default('on'),
     /** Folder for uploaded ID photos and proofs. Files in it are encrypted with ENCRYPTION_KEY. */
     DOCUMENTS_DIR: z.string().min(1).default('./data/documents'),
     /**
@@ -44,6 +46,10 @@ const envSchema = z
   .refine((env) => env.KYC_PROVIDER === 'none' || env.KYC_WEBHOOK_SECRET !== undefined, {
     path: ['KYC_WEBHOOK_SECRET'],
     message: 'is needed when KYC_PROVIDER is set',
+  })
+  .refine((env) => env.NODE_ENV !== 'production' || env.STAFF_TWO_FACTOR === 'on', {
+    path: ['STAFF_TWO_FACTOR'],
+    message: '"off" lets staff in with a password alone and is refused in production',
   })
   .refine((env) => env.NODE_ENV !== 'production' || env.KYC_PROVIDER !== 'test', {
     path: ['KYC_PROVIDER'],

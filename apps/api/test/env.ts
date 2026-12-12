@@ -15,6 +15,7 @@ process.env.REDIS_URL = redis.href;
 process.env.AUTH_SECRET = randomBytes(32).toString('base64');
 process.env.ENCRYPTION_KEY = randomBytes(32).toString('base64');
 process.env.SMS_PROVIDER = 'console';
+process.env.STAFF_TWO_FACTOR = 'on';
 process.env.KYC_PROVIDER = 'test';
 process.env.KYC_CALLBACK_URL = 'http://localhost:4999/v1/kyc/webhook';
 process.env.KYC_WEBHOOK_SECRET = randomBytes(32).toString('base64');

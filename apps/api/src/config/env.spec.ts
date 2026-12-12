@@ -36,6 +36,13 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...env, NODE_ENV: 'production' })).toThrow(/SMS_PROVIDER/);
   });
 
+  it('asks staff for a second step unless told not to, and always in production', () => {
+    expect(validateEnv(valid).STAFF_TWO_FACTOR).toBe('on');
+    const env = { ...valid, STAFF_TWO_FACTOR: 'off' };
+    expect(validateEnv(env).STAFF_TWO_FACTOR).toBe('off');
+    expect(() => validateEnv({ ...env, NODE_ENV: 'production' })).toThrow(/STAFF_TWO_FACTOR/);
+  });
+
   it('refuses made-up identity results in production, and a provider without a secret', () => {
     const env = { ...valid, KYC_PROVIDER: 'test', KYC_WEBHOOK_SECRET: 'x'.repeat(32) };
     expect(validateEnv(env).KYC_PROVIDER).toBe('test');

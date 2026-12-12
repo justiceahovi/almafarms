@@ -23,7 +23,7 @@ pnpm db:migrate
 pnpm dev              # API on http://localhost:4000/v1/health, admin on http://localhost:3000
 ```
 
-Create the first super admin. The command prints a link for setting a password and an authenticator app. Everyone else is invited from the admin site.
+Create the first super admin. The command prints a link for setting a password. Everyone else is invited from the admin site. Staff sign in with a password alone in development (`STAFF_TWO_FACTOR=off`). Production always asks for a code from an authenticator app as well.
 
 ```sh
 pnpm --filter @almafarms/api create-admin "Ama Mensah" ama@example.com

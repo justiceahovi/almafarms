@@ -1,19 +1,22 @@
 import {
   type InviteDetails,
   type SessionTokens,
-  type StaffTicket,
+  type StaffSignIn,
   type acceptInviteSchema,
   type staffSignInSchema,
   type staffTwoFactorSchema,
   staffRoleSchema,
 } from '@almafarms/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { z } from 'zod';
 import { AuditService } from '../audit/audit.service.js';
 import { AppError, badRequest, unauthorized } from '../common/errors.js';
+import type { Env } from '../config/env.js';
 import { RateLimitService } from '../common/rate-limit.service.js';
 import { CryptoService } from '../crypto/crypto.service.js';
 import { matchTotp, newTotpSecret, totpUri } from '../crypto/totp.js';
+import type { User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SessionService } from './session.service.js';
 
@@ -30,16 +33,21 @@ const badCode = () =>
 
 @Injectable()
 export class StaffAuthService {
+  private readonly twoFactor: boolean;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly crypto: CryptoService,
     private readonly sessions: SessionService,
     private readonly audit: AuditService,
     private readonly limits: RateLimitService,
-  ) {}
+    config: ConfigService<Env, true>,
+  ) {
+    this.twoFactor = config.get('STAFF_TWO_FACTOR', { infer: true }) === 'on';
+  }
 
   /** Step 1. The ticket only allows step 2. It gives no access by itself. */
-  async signIn(input: z.output<typeof staffSignInSchema>): Promise<StaffTicket> {
+  async signIn(input: z.output<typeof staffSignInSchema>): Promise<StaffSignIn> {
     await this.limits.hit(`sign-in:${input.email}`, 10, 15 * 60);
     const found = await this.prisma.user.findUnique({ where: { email: input.email } });
     const user = found?.role === 'investor' ? null : found;
@@ -57,6 +65,15 @@ export class StaffAuthService {
         HttpStatus.FORBIDDEN,
         'account_suspended',
         'This account is suspended. Ask a super admin.',
+      );
+    }
+    if (!this.twoFactor) return this.startSession(user);
+    if (!user.totpSecret) {
+      // The account was set up while two-factor sign-in was turned off.
+      throw new AppError(
+        HttpStatus.FORBIDDEN,
+        'two_factor_missing',
+        'This account has no authenticator app yet. Ask a super admin to reset your access.',
       );
     }
     return { ticket: await this.sessions.sign({ sub: user.id }, TICKET, TICKET_SECONDS) };
@@ -91,21 +108,18 @@ export class StaffAuthService {
       throw badCode();
     }
     await this.limits.clear(limit);
-    await this.limits.clear(`sign-in:${user.email}`);
-    return this.prisma.$transaction(async (db) => {
-      await this.audit.record(db, {
-        action: 'auth.signed_in',
-        entity: 'user',
-        entityId: user.id,
-        actorId: user.id,
-      });
-      return this.sessions.create(db, user);
-    });
+    return this.startSession(user);
   }
 
   /** What the invite page shows. Opening the link twice keeps the same two-factor secret. */
   async inviteDetails(token: string): Promise<InviteDetails> {
     const { user } = await this.findInvite(token);
+    const details = {
+      name: user.name ?? '',
+      email: user.email,
+      role: staffRoleSchema.parse(user.role),
+    };
+    if (!this.twoFactor) return { ...details, twoFactor: null };
     let secret = user.totpSecret ? this.crypto.decrypt(user.totpSecret, user.id) : null;
     if (!secret) {
       const created = newTotpSecret();
@@ -117,23 +131,18 @@ export class StaffAuthService {
       if (count === 0) return this.inviteDetails(token);
       secret = created;
     }
-    return {
-      name: user.name ?? '',
-      email: user.email,
-      role: staffRoleSchema.parse(user.role),
-      totpSecret: secret,
-      totpUri: totpUri(secret, user.email),
-    };
+    return { ...details, twoFactor: { secret, uri: totpUri(secret, user.email) } };
   }
 
-  /** Password and two-factor are set together, so no staff account is ever without both. */
+  /** Password and two-factor are set together, so neither is ever missing unless turned off. */
   async acceptInvite(input: z.output<typeof acceptInviteSchema>): Promise<SessionTokens> {
     const invite = await this.findInvite(input.token);
     const { user } = invite;
     await this.limits.hit(`two-factor:${user.id}`, 10, 5 * 60);
-    if (!user.totpSecret) throw badInvite();
-    const step = matchTotp(this.crypto.decrypt(user.totpSecret, user.id), input.code);
-    if (step === null) throw badCode();
+    // Turned off: forget a secret this person may have been shown but never proved they saved.
+    const twoFactor = this.twoFactor
+      ? { totpLastStep: this.firstCode(user, input.code) }
+      : { totpSecret: null, totpLastStep: null };
     const passwordHash = await this.crypto.hashPassword(input.password);
 
     return this.prisma.$transaction(async (db) => {
@@ -144,7 +153,7 @@ export class StaffAuthService {
       if (count === 0) throw badInvite();
       const active = await db.user.update({
         where: { id: user.id, status: 'invited' },
-        data: { passwordHash, totpLastStep: step, status: 'active' },
+        data: { passwordHash, ...twoFactor, status: 'active' },
       });
       await this.audit.record(db, {
         action: 'staff.invite_accepted',
@@ -155,6 +164,26 @@ export class StaffAuthService {
         after: { status: 'active' },
       });
       return this.sessions.create(db, active);
+    });
+  }
+
+  private firstCode(user: User, code = ''): number {
+    if (!user.totpSecret) throw badInvite();
+    const step = matchTotp(this.crypto.decrypt(user.totpSecret, user.id), code);
+    if (step === null) throw badCode();
+    return step;
+  }
+
+  private async startSession(user: User): Promise<SessionTokens> {
+    await this.limits.clear(`sign-in:${user.email}`);
+    return this.prisma.$transaction(async (db) => {
+      await this.audit.record(db, {
+        action: 'auth.signed_in',
+        entity: 'user',
+        entityId: user.id,
+        actorId: user.id,
+      });
+      return this.sessions.create(db, user);
     });
   }
 
