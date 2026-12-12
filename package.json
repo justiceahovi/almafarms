@@ -1,0 +1,33 @@
+{
+  "name": "almafarms",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --filter=!@almafarms/mobile",
+    "dev:mobile": "pnpm --filter @almafarms/mobile start",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "services:up": "docker compose -f compose.dev.yaml up -d --wait",
+    "services:down": "docker compose -f compose.dev.yaml down",
+    "db:migrate": "pnpm --filter @almafarms/api db:migrate"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.0.0",
+    "prettier": "^3.8.0",
+    "turbo": "^2.11.14",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0"
+  }
+}

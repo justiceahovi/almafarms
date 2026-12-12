@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/.expo
+**/generated
+.git
+.env
+.env.*
+docs
+infra

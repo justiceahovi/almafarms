@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: almafarms
+          POSTGRES_PASSWORD: almafarms
+          POSTGRES_DB: almafarms
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U almafarms" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://almafarms:almafarms@localhost:5432/almafarms
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm test:e2e
+      - run: pnpm build
+
+  images:
+    # Off while development stays local. Set the repository variable STAGING_HOST to turn it on.
+    if: vars.STAGING_HOST != ''
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { name: api, context: ., file: apps/api/Dockerfile }
+          - { name: admin, context: ., file: apps/admin/Dockerfile }
+          - { name: backup, context: infra/backup, file: infra/backup/Dockerfile }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+      - if: github.event_name == 'push'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # Pull requests build the images to prove they work. Only main publishes them.
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.image.outputs.name }}:${{ github.sha }}
+          build-args: |
+            APP_VERSION=${{ github.sha }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.ADMIN_SENTRY_DSN }}
+            NEXT_PUBLIC_SENTRY_ENVIRONMENT=staging
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy-staging:
+    # Starts working once the server exists: set the repository variable STAGING_HOST.
+    if: github.event_name == 'push' && vars.STAGING_HOST != ''
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    permissions:
+      contents: read
+      packages: read
+    concurrency: deploy-staging
+    env:
+      HOST: deploy@${{ vars.STAGING_HOST }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.STAGING_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+      - name: Copy the compose files
+        run: rsync --archive --relative compose.yaml infra/caddy infra/deploy.sh "$HOST:/opt/almafarms/"
+      - name: Deploy
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        # The registry token works only during this job, so nothing lasting is left on the server.
+        run: |
+          prefix="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$REGISTRY_TOKEN" |
+            ssh "$HOST" "docker login ghcr.io --username ${{ github.actor }} --password-stdin"
+          ssh "$HOST" "cd /opt/almafarms && IMAGE_PREFIX=$prefix IMAGE_TAG=${{ github.sha }} bash infra/deploy.sh"
+      - name: Remove the registry sign-in
+        if: always()
+        run: ssh "$HOST" "docker logout ghcr.io" || true

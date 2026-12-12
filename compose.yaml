@@ -1,0 +1,135 @@
+# The full system, for staging and production. Settings come from .env (see .env.example).
+name: almafarms
+
+x-api: &api
+  image: ${IMAGE_PREFIX:-almafarms}/api:${IMAGE_TAG:-local}
+  restart: unless-stopped
+  environment: &api-env
+    DATABASE_URL: postgresql://almafarms:${POSTGRES_PASSWORD:?}@postgres:5432/almafarms
+    REDIS_URL: redis://redis:6379
+    CORS_ORIGINS: https://${ADMIN_DOMAIN:?}
+    SENTRY_DSN: ${SENTRY_DSN:-}
+    SENTRY_ENVIRONMENT: ${ENVIRONMENT:-staging}
+  networks: [internal, edge]
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: '5' }
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    # The only service reachable from the internet.
+    ports:
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+    environment:
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?}
+      API_DOMAIN: ${API_DOMAIN:?}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks: [edge]
+    depends_on:
+      api: { condition: service_healthy }
+      admin: { condition: service_healthy }
+    logging: *logging
+
+  migrate:
+    <<: *api
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    command: ['node_modules/.bin/prisma', 'migrate', 'deploy']
+    restart: 'no'
+    networks: [internal]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *api
+    depends_on: &api-needs
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:4000/v1/health/live').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  worker:
+    <<: *api
+    command: ['node', '--import', './dist/instrument.js', 'dist/worker.js']
+    depends_on: *api-needs
+
+  admin:
+    image: ${IMAGE_PREFIX:-almafarms}/admin:${IMAGE_TAG:-local}
+    build: { context: ., dockerfile: apps/admin/Dockerfile }
+    restart: unless-stopped
+    networks: [edge]
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/healthz']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    logging: *logging
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: almafarms
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: almafarms
+    volumes: ['postgres:/var/lib/postgresql/data']
+    networks: [internal]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U almafarms -d almafarms']
+      interval: 5s
+      retries: 20
+    logging: *logging
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # Jobs must survive a restart and must never be evicted.
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes: ['redis:/data']
+    networks: [internal]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 20
+    logging: *logging
+
+  backup:
+    image: ${IMAGE_PREFIX:-almafarms}/backup:${IMAGE_TAG:-local}
+    build: ./infra/backup
+    restart: unless-stopped
+    # Starts only once backup storage is set up: COMPOSE_PROFILES=backup in .env.
+    profiles: [backup]
+    env_file: [{ path: .env.backup, required: false }]
+    environment:
+      PGHOST: postgres
+      PGUSER: almafarms
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: almafarms
+    networks: [internal, edge]
+    depends_on:
+      postgres: { condition: service_healthy }
+    logging: *logging
+
+networks:
+  edge:
+  # No route to the internet, so the database and Redis cannot be reached or call out.
+  internal:
+    internal: true
+
+volumes:
+  caddy:
+  postgres:
+  redis:

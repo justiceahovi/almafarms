@@ -1,0 +1,12 @@
+# Caddy gets and renews the HTTPS certificates itself.
+# For names ending in .localhost it uses a local test certificate.
+{$ADMIN_DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy admin:3000
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy api:4000
+}

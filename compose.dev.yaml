@@ -1,0 +1,28 @@
+# Postgres and Redis for local development. Ports avoid the usual defaults
+# so they do not clash with other projects on the same computer.
+name: almafarms-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: almafarms
+      POSTGRES_PASSWORD: almafarms
+      POSTGRES_DB: almafarms
+    ports: ['127.0.0.1:5440:5432']
+    volumes: ['postgres:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U almafarms -d almafarms']
+      interval: 2s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    ports: ['127.0.0.1:6390:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      retries: 20
+
+volumes:
+  postgres:

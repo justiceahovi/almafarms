@@ -1,0 +1,23 @@
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#f6f7f2, #0e1410);
+  --surface: light-dark(#ffffff, #161e18);
+  --text: light-dark(#13221a, #e8eee9);
+  --muted: light-dark(#5b6b61, #a3b0a7);
+  --border: light-dark(#dde3dc, #2c3830);
+  /* Light colours follow design/tokens.json. */
+  --brand: light-dark(#0b6b3a, #4cc463);
+  --brand-fill: #0b6b3a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: var(--background);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}

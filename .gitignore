@@ -1,0 +1,29 @@
+node_modules/
+dist/
+.next/
+.turbo/
+.expo/
+*.tsbuildinfo
+expo-env.d.ts
+next-env.d.ts
+apps/api/src/generated/
+apps/mobile/ios/
+apps/mobile/android/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p8
+*.p12
+*.jks
+*.age
+
+# Business case and brand files stay off the code repository
+docs/
+design/assets/
+
+.DS_Store
+*.log

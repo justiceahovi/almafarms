@@ -1,0 +1,11 @@
+node_modules
+dist
+.next
+.expo
+.turbo
+**/generated/**
+**/next-env.d.ts
+**/expo-env.d.ts
+pnpm-lock.yaml
+docs
+*.md

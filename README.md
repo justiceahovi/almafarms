@@ -1,0 +1,75 @@
+# Almafarms
+
+Investment app for AlmaCarmen farm cycles. What it does is in [SPEC.md](SPEC.md), the build plan is in [BUILD_ORDER.md](BUILD_ORDER.md) and the current state is in [PROGRESS.md](PROGRESS.md).
+
+| Folder | What it is |
+| --- | --- |
+| `apps/api` | NestJS API and the background worker, with the Prisma database schema |
+| `apps/admin` | Next.js staff admin |
+| `apps/mobile` | Expo investor app for Android and iOS |
+| `packages/shared` | Types, zod schemas, money and plan rules used by all three |
+| `infra` | Caddy, backups, server setup and deploy scripts |
+
+## Run it on your computer
+
+Needs Node 22.12 or newer (the servers use 24), Docker, and about 10 GB of free disk space.
+
+```sh
+corepack enable
+pnpm install
+cp apps/api/.env.example apps/api/.env
+pnpm services:up      # Postgres on 5440, Redis on 6390
+pnpm db:migrate
+pnpm dev              # API on http://localhost:4000/v1/health, admin on http://localhost:3000
+```
+
+In other terminals:
+
+```sh
+pnpm --filter @almafarms/api dev:worker   # after the API has built once
+pnpm dev:mobile                           # scan the code with a phone
+```
+
+Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e` (needs `services:up`), `pnpm build`.
+
+Change the database by editing `apps/api/prisma/schema.prisma` and running `pnpm db:migrate`. Commit the migration it writes.
+
+## Run the full system in Docker
+
+```sh
+cp .env.example .env            # set POSTGRES_PASSWORD
+docker compose up -d --build --wait
+```
+
+Then open https://admin.localhost and https://api.localhost/v1/health. The browser warns about the local test certificate. If ports 80 and 443 are taken, set `HTTP_PORT` and `HTTPS_PORT` in `.env`.
+
+## Set up staging
+
+1. Order a VPS with Ubuntu 24.04 or 26.04 (2 CPUs and 4 GB of memory is a sensible start).
+2. Point two DNS names at it, for example `admin.staging.<domain>` and `api.staging.<domain>`.
+3. Run `infra/vps/setup.sh` as its first lines explain.
+4. On the server, put `.env` (from `.env.example`) in `/opt/almafarms` and run `chmod 600 .env`.
+5. In the GitHub repository, add the variable `STAGING_HOST` and, in an environment called `staging`, the secrets `STAGING_SSH_KEY` (a key made only for deploys, with its public half in the deploy user's `authorized_keys`) and `STAGING_KNOWN_HOSTS` (from `ssh-keyscan <host>`, after checking the fingerprint in the VPS console).
+6. Merge to `main`. CI checks, builds and deploys, and fails if the HTTPS health check does not answer.
+
+## Backups
+
+Every night at 02:15 the `backup` container dumps the database, encrypts it and copies it to S3-compatible storage.
+
+1. On your own computer run `age-keygen -o almafarms-backup.key`. Store that file in a password manager and one other safe place. Without it no backup can be read, and it must never be on the server.
+2. On the server, copy `infra/backup/env.backup.example` to `/opt/almafarms/.env.backup`, fill it in and run `chmod 600` on it.
+3. Set `COMPOSE_PROFILES=backup` in `.env` and run `docker compose up -d`.
+
+Test a restore every month. It goes into a separate database, which is removed afterwards:
+
+```sh
+ssh deploy@SERVER 'cd /opt/almafarms && docker compose exec -T backup restore-test' < almafarms-backup.key
+```
+
+Add `--keep` to keep the restored database, which is the first step of a real recovery.
+
+## Error tracking and uptime
+
+Set `SENTRY_DSN` in the server's `.env` for the API and worker, the repository variable `ADMIN_SENTRY_DSN` for the admin, and `EXPO_PUBLIC_SENTRY_DSN` when building the app. Request bodies, headers, cookies and user details are switched off in all of them, because they carry passwords and identity data. Keep it that way.
+
+Point an outside uptime monitor at `https://<api>/v1/health` and `https://<admin>/login`. The health address answers 503 when the database or Redis is down. It also shows `"worker":"down"` when background jobs have stopped, so add a keyword check for `"worker":"up"`.
