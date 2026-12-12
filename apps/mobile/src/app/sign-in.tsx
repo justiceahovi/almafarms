@@ -1,4 +1,4 @@
-import { Button, Field, Notice, Screen } from '@/components/ui';
+import { Button, Field, Notice, Screen, Title } from '@/components/ui';
 import { offerBiometrics } from '@/lib/biometrics';
 import { session } from '@/lib/session';
 import { check, useSubmit } from '@/lib/use-submit';
@@ -21,6 +21,7 @@ export default function SignInScreen() {
 
   return (
     <Screen>
+      <Title>Sign in</Title>
       <Field
         label="Phone number"
         value={phone}

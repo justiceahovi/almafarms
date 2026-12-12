@@ -4,6 +4,9 @@ import helmet from 'helmet';
 import { requestContextMiddleware } from './common/request-context.js';
 import type { Env } from './config/env.js';
 
+/** Keeps the exact bytes of a request, which the identity provider's signature covers. */
+export const APP_OPTIONS = { rawBody: true };
+
 /** Shared by main.ts and the end-to-end tests, so both run the same app. */
 export function setupApp(app: NestExpressApplication): void {
   const config = app.get<ConfigService<Env, true>>(ConfigService);

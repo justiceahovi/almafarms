@@ -46,6 +46,7 @@ export default function ResetPasswordScreen() {
   if (sent) {
     return (
       <Screen>
+        <Title>Enter your code</Title>
         <CodeNotes sent={sent} phone={phone} certain={false} />
         <CodeField value={code} onChangeText={setCode} error={fields.code} />
         <Field
@@ -67,6 +68,7 @@ export default function ResetPasswordScreen() {
 
   return (
     <Screen>
+      <Title>Reset password</Title>
       <Body>Enter your phone number and we will send you a code.</Body>
       <Field
         label="Phone number"

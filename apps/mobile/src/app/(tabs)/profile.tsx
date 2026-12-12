@@ -1,8 +1,13 @@
-import { Body, Button, Notice, Screen, Title } from '@/components/ui';
+import { Badge } from '@/components/badge';
+import { Row } from '@/components/row';
+import { Body, Button, Card, Heading, Notice, Screen, Title } from '@/components/ui';
 import { BIOMETRICS_NAME, biometricsReady, confirmOwner } from '@/lib/biometrics';
+import { KYC_TEXT } from '@/lib/kyc';
 import { session, useSession } from '@/lib/session';
-import { brand, useAppTheme } from '@/lib/theme';
+import { useAppTheme } from '@/lib/theme';
+import { useLoad } from '@/lib/use-load';
 import { useSubmit } from '@/lib/use-submit';
+import type { KycOverview } from '@almafarms/shared';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
@@ -10,7 +15,9 @@ import { StyleSheet, Switch, View } from 'react-native';
 export default function ProfileScreen() {
   const router = useRouter();
   const { account, biometrics } = useSession();
-  const { colors } = useAppTheme();
+  const { extra } = useAppTheme();
+  const { data: kyc, error: loadError } = useLoad<KycOverview>('me/kyc');
+  const text = kyc && KYC_TEXT[kyc.status];
   const { busy, error, submit } = useSubmit();
   const [canUseBiometrics, setCanUseBiometrics] = useState(false);
 
@@ -22,15 +29,34 @@ export default function ProfileScreen() {
   };
 
   return (
-    <Screen>
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Title>Your details</Title>
-        <Body>{account?.phone}</Body>
-        <Body>{account?.email}</Body>
-        <Body muted>Your identity check will appear here.</Body>
-      </View>
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Title>Security</Title>
+    <Screen tab>
+      <Title>Profile</Title>
+      <Card>
+        <Heading>{kyc?.profile.fullName ?? 'Your details'}</Heading>
+        <Body muted>{account?.phone}</Body>
+        <Body muted>{account?.email}</Body>
+        {loadError && <Notice tone="bad">{loadError}</Notice>}
+        <Row
+          title="Identity check"
+          icon="profile"
+          onPress={() => {
+            router.push('/verify');
+          }}
+        >
+          {text && <Badge tone={text.tone}>{text.label}</Badge>}
+        </Row>
+        {kyc?.status === 'approved' && (
+          <Row
+            title="Address, work and next of kin"
+            icon="home"
+            onPress={() => {
+              router.push('/verify/details');
+            }}
+          />
+        )}
+      </Card>
+      <Card>
+        <Heading>Security</Heading>
         {canUseBiometrics ? (
           <View style={styles.row}>
             <View style={styles.fill}>
@@ -40,7 +66,7 @@ export default function ProfileScreen() {
               accessibilityLabel={`Open with ${BIOMETRICS_NAME}`}
               value={biometrics}
               onValueChange={(on) => void toggle(on)}
-              trackColor={{ true: brand.fill }}
+              trackColor={{ true: extra.accent }}
             />
           </View>
         ) : (
@@ -63,13 +89,12 @@ export default function ProfileScreen() {
           onPress={() => void submit(() => session.signOutEverywhere())}
         />
         <Button label="Sign out" busy={busy} onPress={() => void submit(() => session.signOut())} />
-      </View>
+      </Card>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  card: { gap: 12, padding: 18, borderWidth: 1, borderRadius: 14 },
   row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

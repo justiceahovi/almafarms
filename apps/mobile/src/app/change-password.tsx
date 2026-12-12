@@ -1,4 +1,4 @@
-import { Body, Button, Field, Notice, Screen } from '@/components/ui';
+import { Body, Button, Field, Notice, Screen, Title } from '@/components/ui';
 import { session } from '@/lib/session';
 import { check, useSubmit } from '@/lib/use-submit';
 import { passwordChangeSchema } from '@almafarms/shared';
@@ -20,6 +20,7 @@ export default function ChangePasswordScreen() {
 
   return (
     <Screen>
+      <Title>Change password</Title>
       <Field
         label="Current password"
         value={currentPassword}

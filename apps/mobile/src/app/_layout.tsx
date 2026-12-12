@@ -1,8 +1,12 @@
 import { Sentry } from '@/lib/sentry';
 import { session, useSession } from '@/lib/session';
-import { fonts, useAppTheme } from '@/lib/theme';
-import { Inter_400Regular, Inter_600SemiBold } from '@expo-google-fonts/inter';
-import { Montserrat_700Bold } from '@expo-google-fonts/montserrat';
+import { useAppTheme } from '@/lib/theme';
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from '@expo-google-fonts/inter';
 import { useFonts } from 'expo-font';
 import { Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -38,8 +42,9 @@ function RootLayout() {
   // A font that fails to load is not worth blocking the app for.
   const [fontsLoaded, fontsError] = useFonts({
     Inter_400Regular,
+    Inter_500Medium,
     Inter_600SemiBold,
-    Montserrat_700Bold,
+    Inter_700Bold,
   });
   const start = status === 'loading' ? null : START[status];
   const ready = (fontsLoaded || fontsError !== null) && start !== null;
@@ -54,18 +59,32 @@ function RootLayout() {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style="auto" />
-      <Stack screenOptions={{ headerTitleStyle: { fontFamily: fonts.display } }}>
+      {/* Screens show their own large title, so the bar holds only the way back. */}
+      <Stack
+        screenOptions={{
+          title: '',
+          headerShadowVisible: false,
+          headerBackButtonDisplayMode: 'minimal',
+          headerTintColor: theme.colors.text,
+          headerStyle: { backgroundColor: theme.colors.background },
+        }}
+      >
         <Stack.Protected guard={status === 'open'} redirectTo={start}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="change-password" options={{ title: 'Change password' }} />
+          <Stack.Screen name="change-password" />
+          <Stack.Screen name="notifications" />
+          <Stack.Screen name="verify/index" />
+          <Stack.Screen name="verify/details" />
+          <Stack.Screen name="verify/income" />
+          <Stack.Screen name="verify/photos" />
         </Stack.Protected>
         <Stack.Protected guard={status === 'locked'} redirectTo={start}>
           <Stack.Screen name="unlock" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={status === 'signedOut'} redirectTo={start}>
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
-          <Stack.Screen name="sign-in" options={{ title: 'Sign in' }} />
-          <Stack.Screen name="reset-password" options={{ title: 'Reset password' }} />
+          <Stack.Screen name="sign-in" />
+          <Stack.Screen name="reset-password" />
         </Stack.Protected>
       </Stack>
     </ThemeProvider>

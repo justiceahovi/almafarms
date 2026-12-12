@@ -48,6 +48,14 @@
         }
       ],
       "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Take photos of your Ghana Card and a selfie to verify your identity.",
+          "photosPermission": false,
+          "microphonePermission": false
+        }
+      ],
       "./plugins/windows-short-paths.js"
     ],
     "experiments": {

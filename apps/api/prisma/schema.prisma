@@ -47,6 +47,12 @@ model User {
   invitesSent  StaffInvite[] @relation("inviter")
   auditEntries AuditLog[]
 
+  profile       InvestorProfile?
+  kycChecks     KycCheck[]       @relation("kycInvestor")
+  kycReviews    KycCheck[]       @relation("kycReviewer")
+  documents     Document[]
+  notifications Notification[]
+
   @@index([role, status])
   @@map("users")
 }
@@ -149,4 +155,132 @@ model Setting {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("settings")
+}
+
+enum InvestorType {
+  retail
+  qualified
+}
+
+enum SourceOfFunds {
+  salary
+  business
+  savings
+  farming
+  property
+  remittance
+  gift
+  other
+}
+
+/// Filled in step by step, so most fields can be empty until the identity check is sent.
+model InvestorProfile {
+  userId                   String         @id @map("user_id") @db.Uuid
+  fullName                 String?        @map("full_name")
+  dateOfBirth              DateTime?      @map("date_of_birth") @db.Date
+  address                  String?
+  occupation               String?
+  nextOfKinName            String?        @map("next_of_kin_name")
+  nextOfKinRelationship    String?        @map("next_of_kin_relationship")
+  nextOfKinPhone           String?        @map("next_of_kin_phone")
+  annualIncomePesewas      BigInt?        @map("annual_income_pesewas")
+  /// Other crowdfunding in the last 12 months. Counts towards the retail limit.
+  otherCrowdfundingPesewas BigInt?        @map("other_crowdfunding_pesewas")
+  sourceOfFunds            SourceOfFunds? @map("source_of_funds")
+  investorType             InvestorType?  @map("investor_type")
+  /// Set on the first approval and never changed.
+  depositReference         String?        @unique @map("deposit_reference")
+  /// Keyed hash of the approved card, so one card cannot hold two investor accounts.
+  ghanaCardHash            String?        @unique @map("ghana_card_hash")
+  createdAt                DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("investor_profiles")
+}
+
+enum KycStatus {
+  pending
+  approved
+  rejected
+  more_info
+}
+
+enum KycResult {
+  waiting
+  passed
+  failed
+}
+
+/// One submission. The newest one of a person decides whether they may invest.
+model KycCheck {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  provider      String
+  providerJobId String?   @unique @map("provider_job_id")
+  /// Encrypted.
+  ghanaCardNo   String    @map("ghana_card_no")
+  ghanaCardHash String    @map("ghana_card_hash")
+  result        KycResult @default(waiting)
+  /// What the provider checked, for example { "faceMatch": true }.
+  resultChecks  Json      @default("{}") @map("result_checks")
+  resultAt      DateTime? @map("result_at") @db.Timestamptz(3)
+  status        KycStatus @default(pending)
+  reason        String?
+  reviewedBy    String?   @map("reviewed_by") @db.Uuid
+  reviewedAt    DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  /// When the person agreed to the ID and face check.
+  consentedAt   DateTime  @map("consented_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User       @relation("kycInvestor", fields: [userId], references: [id], onDelete: Restrict)
+  reviewer  User?      @relation("kycReviewer", fields: [reviewedBy], references: [id], onDelete: Restrict)
+  documents Document[]
+
+  @@index([userId, id])
+  @@index([status, id])
+  @@index([result, createdAt])
+  @@map("kyc_checks")
+}
+
+enum DocumentKind {
+  ghana_card_front
+  ghana_card_back
+  selfie
+  qualified_proof
+}
+
+/// The file itself is encrypted in document storage, under storage_key.
+model Document {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  ownerId     String       @map("owner_id") @db.Uuid
+  kind        DocumentKind
+  storageKey  String       @unique @map("storage_key")
+  contentType String       @map("content_type")
+  size        Int
+  /// Of the file before encryption.
+  sha256      String
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner     User       @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  kycChecks KycCheck[]
+
+  @@index([ownerId, kind, id])
+  @@map("documents")
+}
+
+/// Shown in the app.
+model Notification {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  kind      String
+  payload   Json      @default("{}")
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, id])
+  @@map("notifications")
 }

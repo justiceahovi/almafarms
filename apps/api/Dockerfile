@@ -24,6 +24,8 @@ ARG APP_VERSION=dev
 ENV NODE_ENV=production APP_VERSION=$APP_VERSION
 WORKDIR /app
 COPY --from=build /out ./
+# A new volume mounted here takes over this owner.
+RUN mkdir -p /data/documents && chown node:node /data/documents && chmod 700 /data/documents
 USER node
 EXPOSE 4000
 CMD ["node", "--import", "./dist/instrument.js", "dist/main.js"]

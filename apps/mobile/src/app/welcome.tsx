@@ -2,7 +2,7 @@ import { CodeNotes } from '@/components/code-notes';
 import { Body, Button, Checkbox, CodeField, Field, Notice, Screen, Title } from '@/components/ui';
 import { offerBiometrics } from '@/lib/biometrics';
 import { session } from '@/lib/session';
-import { brand, fonts } from '@/lib/theme';
+import { fonts, navy } from '@/lib/theme';
 import { check, useSubmit } from '@/lib/use-submit';
 import {
   type CodeSent,
@@ -129,18 +129,19 @@ function Banner() {
 }
 
 const styles = StyleSheet.create({
-  banner: { alignItems: 'center', gap: 12, padding: 28, backgroundColor: brand.deep },
+  banner: { alignItems: 'center', gap: 12, padding: 28, backgroundColor: navy.fill },
   headline: {
     maxWidth: 464,
-    color: '#ffffff',
+    color: navy.text,
     fontFamily: fonts.display,
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 24,
+    lineHeight: 30,
+    letterSpacing: -0.5,
     textAlign: 'center',
   },
   tagline: {
     maxWidth: 464,
-    color: brand.onDeep,
+    color: navy.muted,
     fontFamily: fonts.body,
     fontSize: 14,
     lineHeight: 20,

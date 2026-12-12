@@ -14,6 +14,12 @@ trap 'rm -rf "$work"' EXIT
 pg_dump --format=custom | age --encrypt --recipient "$AGE_RECIPIENT" > "$work/$name"
 rclone copyto "$work/$name" "$BACKUP_TARGET/$name"
 
+# ID photos and proofs are already encrypted, with ENCRYPTION_KEY. Only new ones are copied, and
+# nothing is removed offsite.
+if [ -d /documents ]; then
+  rclone copy --immutable /documents "$BACKUP_TARGET/documents"
+fi
+
 # Old backups go only after the new one is safely stored.
 rclone delete --min-age "${keep_days}d" --include 'almafarms-*.dump.age' "$BACKUP_TARGET"
 

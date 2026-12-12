@@ -1,32 +1,69 @@
-import { brand, fonts, useAppTheme } from '@/lib/theme';
+import { fonts, useAppTheme } from '@/lib/theme';
 import { type ReactNode, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   type TextInputProps,
   View,
+  type ViewProps,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Icon } from './icon';
+
+/** How much of a page the floating tab bar covers. */
+export const TAB_BAR_HEIGHT = 64;
+
+interface ScreenProps {
+  header?: ReactNode;
+  /** On a tab: no title bar above, and the floating tab bar below. */
+  tab?: boolean;
+  /** Pulling the page down loads it again. */
+  onRefresh?: () => Promise<unknown>;
+  children: ReactNode;
+}
 
 /** A scrolling page that stays above the keyboard. */
-export function Screen({ header, children }: { header?: ReactNode; children: ReactNode }) {
+export function Screen({ header, tab = false, onRefresh, children }: ScreenProps) {
+  const { top, bottom } = useSafeAreaInsets();
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = () => {
+    setRefreshing(true);
+    void onRefresh?.().finally(() => {
+      setRefreshing(false);
+    });
+  };
   return (
     <KeyboardAvoidingView
       style={styles.fill}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        contentInsetAdjustmentBehavior="never"
+        refreshControl={
+          onRefresh && (
+            <RefreshControl refreshing={refreshing} onRefresh={refresh} progressViewOffset={top} />
+          )
+        }
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.grow}
       >
         {header}
-        <View style={styles.page}>{children}</View>
+        <View
+          style={[
+            styles.page,
+            { paddingBottom: bottom + 24 },
+            tab && { paddingTop: top + 16, paddingBottom: bottom + TAB_BAR_HEIGHT + 40 },
+          ]}
+        >
+          {children}
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -41,6 +78,26 @@ export function Title({ children }: { children: ReactNode }) {
   );
 }
 
+/** A heading inside a page or card. */
+export function Heading({ children }: { children: ReactNode }) {
+  const { colors } = useAppTheme();
+  return (
+    <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
+      {children}
+    </Text>
+  );
+}
+
+export function Card({ style, ...props }: ViewProps) {
+  const { colors } = useAppTheme();
+  return (
+    <View
+      style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }, style]}
+      {...props}
+    />
+  );
+}
+
 export function Body({ muted, children }: { muted?: boolean; children: ReactNode }) {
   const { colors, extra } = useAppTheme();
   return (
@@ -52,9 +109,11 @@ interface FieldProps extends TextInputProps {
   label: string;
   error?: string | undefined;
   hint?: string;
+  /** Fixed text before the input, such as a currency. */
+  prefix?: string;
 }
 
-export function Field({ label, error, hint, secureTextEntry, ...input }: FieldProps) {
+export function Field({ label, error, hint, prefix, secureTextEntry, ...input }: FieldProps) {
   const { colors, extra } = useAppTheme();
   const [shown, setShown] = useState(false);
   return (
@@ -66,6 +125,7 @@ export function Field({ label, error, hint, secureTextEntry, ...input }: FieldPr
           { backgroundColor: colors.card, borderColor: error ? extra.badText : extra.fieldBorder },
         ]}
       >
+        {prefix && <Text style={[styles.prefix, { color: extra.muted }]}>{prefix}</Text>}
         <TextInput
           accessibilityLabel={label}
           accessibilityHint={error ?? hint}
@@ -120,8 +180,8 @@ interface ButtonProps {
 }
 
 export function Button({ label, onPress, busy = false, kind = 'primary' }: ButtonProps) {
-  const { colors } = useAppTheme();
-  const color = kind === 'primary' ? '#ffffff' : colors.primary;
+  const { colors, extra } = useAppTheme();
+  const color = { primary: extra.ctaText, secondary: colors.text, link: colors.primary }[kind];
   return (
     <Pressable
       accessibilityRole="button"
@@ -130,8 +190,12 @@ export function Button({ label, onPress, busy = false, kind = 'primary' }: Butto
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        kind === 'primary' && { backgroundColor: brand.fill },
-        kind === 'secondary' && { borderColor: colors.primary, borderWidth: 1.5 },
+        kind === 'primary' && { backgroundColor: extra.cta },
+        kind === 'secondary' && {
+          backgroundColor: colors.card,
+          borderColor: extra.fieldBorder,
+          borderWidth: 1,
+        },
         { opacity: pressed || busy ? 0.7 : 1 },
       ]}
     >
@@ -144,13 +208,14 @@ export function Button({ label, onPress, busy = false, kind = 'primary' }: Butto
   );
 }
 
-export function Notice({ tone, children }: { tone: 'bad' | 'warn'; children: ReactNode }) {
+export function Notice({ tone, children }: { tone: 'bad' | 'warn' | 'good'; children: ReactNode }) {
   const { extra } = useAppTheme();
-  const [text, fill] =
-    tone === 'bad' ? [extra.badText, extra.badFill] : [extra.warnText, extra.warnFill];
   return (
-    <View accessibilityRole="alert" style={[styles.notice, { backgroundColor: fill }]}>
-      <Text style={[styles.body, { color: text }]}>{children}</Text>
+    <View
+      accessibilityRole="alert"
+      style={[styles.notice, { backgroundColor: extra[`${tone}Fill`] }]}
+    >
+      <Text style={[styles.body, { color: extra[`${tone}Text`] }]}>{children}</Text>
     </View>
   );
 }
@@ -180,10 +245,10 @@ export function Checkbox({ checked, onChange, error, children }: CheckboxProps) 
           style={[
             styles.box,
             { borderColor: error ? extra.badText : extra.fieldBorder },
-            checked && { backgroundColor: brand.fill, borderColor: brand.fill },
+            checked && { backgroundColor: extra.cta, borderColor: extra.cta },
           ]}
         >
-          {checked && <Text style={styles.tick}>✓</Text>}
+          {checked && <Icon name="check" color={extra.ctaText} size={16} stroke={2.5} />}
         </View>
         <Text style={[styles.small, styles.fill, { color: colors.text }]}>{children}</Text>
       </Pressable>
@@ -192,40 +257,103 @@ export function Checkbox({ checked, onChange, error, children }: CheckboxProps) 
   );
 }
 
+interface ChoiceProps<T extends string> {
+  label: string;
+  options: readonly T[];
+  labels: Record<T, string>;
+  value: T | null;
+  onChange: (value: T) => void;
+  error?: string | undefined;
+}
+
+/** Pick one of a few. */
+export function Choice<T extends string>(props: ChoiceProps<T>) {
+  const { label, options, labels, value, onChange, error } = props;
+  const { colors, extra } = useAppTheme();
+  return (
+    <View style={styles.field}>
+      <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.choices}>
+        {options.map((option) => {
+          const checked = option === value;
+          return (
+            <Pressable
+              key={option}
+              accessibilityRole="radio"
+              accessibilityState={{ checked }}
+              aria-checked={checked}
+              onPress={() => {
+                onChange(option);
+              }}
+              style={[
+                styles.choice,
+                { backgroundColor: colors.card, borderColor: extra.fieldBorder },
+                checked && { backgroundColor: extra.cta, borderColor: extra.cta },
+              ]}
+            >
+              <Text style={[styles.label, { color: checked ? extra.ctaText : colors.text }]}>
+                {labels[option]}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {error && <Text style={[styles.small, { color: extra.badText }]}>{error}</Text>}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   grow: { flexGrow: 1 },
-  page: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 24, gap: 16 },
-  title: { fontFamily: fonts.display, fontSize: 22, lineHeight: 28 },
-  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 23 },
+  page: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 20, gap: 16 },
+  title: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, letterSpacing: -0.8 },
+  heading: { fontFamily: fonts.display, fontSize: 17, lineHeight: 24, letterSpacing: -0.2 },
+  card: {
+    gap: 12,
+    padding: 18,
+    borderWidth: 1,
+    borderRadius: 20,
+    boxShadow: '0 1px 2px rgba(17, 24, 39, 0.04)',
+  },
+  body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
   small: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
   label: { fontFamily: fonts.strong, fontSize: 14, lineHeight: 20 },
   field: { gap: 6 },
   inputRow: {
-    minHeight: 48,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderRadius: 10,
+    borderWidth: 1,
+    borderRadius: 16,
   },
   input: {
     flex: 1,
     minWidth: 0,
     minHeight: 48,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     fontFamily: fonts.body,
     fontSize: 16,
   },
-  reveal: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 14 },
+  prefix: { paddingLeft: 16, fontFamily: fonts.strong, fontSize: 16 },
+  reveal: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 },
   button: {
-    minHeight: 52,
+    minHeight: 54,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
-    borderRadius: 10,
+    paddingHorizontal: 20,
+    borderRadius: 999,
   },
   buttonLabel: { fontFamily: fonts.strong, fontSize: 16, textAlign: 'center' },
-  notice: { padding: 14, borderRadius: 10 },
+  notice: { padding: 16, borderRadius: 16 },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  choice: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderRadius: 999,
+  },
   checkRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
   box: {
     width: 24,
@@ -233,7 +361,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderRadius: 6,
+    borderRadius: 8,
   },
-  tick: { color: '#ffffff', fontSize: 15, lineHeight: 18, fontWeight: '700' },
 });

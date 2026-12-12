@@ -1,0 +1,116 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { type DocumentKind, MAX_DOCUMENT_BYTES } from '@almafarms/shared';
+import { Injectable, Logger } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
+import { SessionService } from '../auth/session.service.js';
+import { badRequest, notFound } from '../common/errors.js';
+import type { Document, User } from '../generated/prisma/client.js';
+import { lockInvestor } from '../kyc/investor-state.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { DocumentStore } from './document-store.js';
+import { detectFileType } from './file-type.js';
+
+const LINK_SECONDS = 5 * 60;
+const LINK = 'document';
+
+@Injectable()
+export class DocumentService {
+  private readonly logger = new Logger(DocumentService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly store: DocumentStore,
+    private readonly sessions: SessionService,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** Replaces an earlier file of the same kind that was never sent for review. */
+  async upload(user: User, kind: DocumentKind, body: AsyncIterable<Buffer>): Promise<Document> {
+    const content = await readLimited(body);
+    const contentType = detectFileType(content);
+    if (!contentType || (contentType === 'application/pdf' && kind !== 'qualified_proof')) {
+      throw badRequest(
+        'unsupported_file',
+        kind === 'qualified_proof'
+          ? 'Use a photo (JPG or PNG) or a PDF'
+          : 'Use a photo, as JPG or PNG',
+      );
+    }
+
+    const storageKey = randomUUID();
+    await this.store.write(storageKey, content);
+    try {
+      const { document, replaced } = await this.prisma.$transaction(async (db) => {
+        await lockInvestor(db, user.id, 'full');
+        const unsent = { ownerId: user.id, kind, kycChecks: { none: {} } };
+        const replaced = await db.document.findMany({ where: unsent });
+        await db.document.deleteMany({ where: unsent });
+        const document = await db.document.create({
+          data: {
+            ownerId: user.id,
+            kind,
+            storageKey,
+            contentType,
+            size: content.length,
+            sha256: createHash('sha256').update(content).digest('hex'),
+          },
+        });
+        await this.audit.record(db, {
+          action: 'kyc.document_uploaded',
+          entity: 'user',
+          entityId: user.id,
+          after: { kind },
+        });
+        return { document, replaced };
+      });
+      await Promise.all(replaced.map((old) => this.discard(old.storageKey)));
+      return document;
+    } catch (error) {
+      await this.discard(storageKey);
+      throw error;
+    }
+  }
+
+  /** Expires in minutes, and works only for the person it was made for. */
+  link(document: Document, viewer: User): Promise<string> {
+    return this.sessions.sign({ doc: document.id, sub: viewer.id }, LINK, LINK_SECONDS);
+  }
+
+  async open(link: string, viewer: User): Promise<{ document: Document; content: Buffer }> {
+    const claims = await this.sessions.verify(link, LINK);
+    const document =
+      claims?.sub === viewer.id && typeof claims.doc === 'string'
+        ? await this.prisma.document.findUnique({ where: { id: claims.doc } })
+        : null;
+    if (!document) throw notFound('This link has expired. Reload the page and try again.');
+    const content = await this.store.read(document.storageKey);
+    await this.audit.record(this.prisma, {
+      action: 'kyc.document_viewed',
+      entity: 'user',
+      entityId: document.ownerId,
+      after: { kind: document.kind },
+    });
+    return { document, content };
+  }
+
+  /** A file left behind is encrypted and unreachable, so it is logged and not an error. */
+  private async discard(storageKey: string): Promise<void> {
+    await this.store.remove(storageKey).catch((error: unknown) => {
+      this.logger.error(`Could not remove document file ${storageKey}`, error);
+    });
+  }
+}
+
+/** Stops reading at the limit, whatever size the sender announced. */
+async function readLimited(body: AsyncIterable<Buffer>): Promise<Buffer> {
+  const parts: Buffer[] = [];
+  let size = 0;
+  for await (const part of body) {
+    size += part.length;
+    if (size > MAX_DOCUMENT_BYTES) {
+      throw badRequest('file_too_large', 'This file is too large. Use one under 10 MB.');
+    }
+    parts.push(part);
+  }
+  return Buffer.concat(parts);
+}

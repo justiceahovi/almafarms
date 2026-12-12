@@ -24,6 +24,6 @@ import { StaffService } from './staff/staff.service.js';
     StaffAuthService,
     StaffService,
   ],
-  exports: [AuditService, CryptoService, SessionService, StaffService],
+  exports: [AuditService, CryptoService, RateLimitService, SessionService, StaffService],
 })
 export class AccountsModule {}

@@ -23,8 +23,9 @@ export function useSubmit() {
 
   const fields = failure?.fields ?? {};
   // An error about a field is shown at the field, not twice.
-  const error = failure && Object.keys(fields).length === 0 ? failure.message : undefined;
-  return { busy, error, fields, submit };
+  const invalid = Object.keys(fields).length > 0;
+  const error = failure && !invalid ? failure.message : undefined;
+  return { busy, error, fields, invalid, submit };
 }
 
 /** The same rules the server uses, checked before anything is sent. */

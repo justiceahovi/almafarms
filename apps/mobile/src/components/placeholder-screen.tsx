@@ -1,17 +1,13 @@
-import { fonts } from '@/lib/theme';
-import { useTheme } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Body, Card, Screen, Title } from './ui';
 
-export function PlaceholderScreen({ message }: { message: string }) {
-  const { colors } = useTheme();
+/** A tab whose content comes in a later phase. */
+export function PlaceholderScreen({ title, message }: { title: string; message: string }) {
   return (
-    <View style={styles.container}>
-      <Text style={[styles.message, { color: colors.text }]}>{message}</Text>
-    </View>
+    <Screen tab>
+      <Title>{title}</Title>
+      <Card>
+        <Body muted>{message}</Body>
+      </Card>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  message: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24, textAlign: 'center' },
-});

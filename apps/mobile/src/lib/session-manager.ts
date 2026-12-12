@@ -12,6 +12,12 @@ export class ApiFailure extends Error {
   }
 }
 
+/** `body` is sent as JSON. `file` is sent as it is. */
+export interface RequestOptions {
+  body?: object;
+  file?: Uint8Array<ArrayBuffer>;
+}
+
 export interface SessionState {
   /** `locked`: signed in, waiting for a fingerprint, face or password. */
   status: 'loading' | 'signedOut' | 'locked' | 'open';
@@ -116,7 +122,7 @@ export class SessionManager {
   }
 
   /** A request as the signed-in person. */
-  async request<T = void>(path: string, options: { body?: object } = {}): Promise<T> {
+  async request<T = void>(path: string, options: RequestOptions = {}): Promise<T> {
     const token =
       this.access && this.access.expiresAt > Date.now() ? this.access.token : await this.renew();
     try {
@@ -129,20 +135,28 @@ export class SessionManager {
   }
 
   /** A request that needs no sign-in, or `request` with its token. */
-  async send<T = void>(path: string, options: { body?: object; token?: string } = {}): Promise<T> {
+  async send<T = void>(
+    path: string,
+    options: RequestOptions & { token?: string } = {},
+  ): Promise<T> {
     const controller = new AbortController();
-    const timer = setTimeout(() => {
-      controller.abort();
-    }, 20_000);
+    const timer = setTimeout(
+      () => {
+        controller.abort();
+        // Photos can take a while on a slow mobile network.
+      },
+      options.file ? 120_000 : 20_000,
+    );
     try {
       const response = await this.fetcher(`${this.baseUrl}/v1/${path}`, {
-        method: options.body ? 'POST' : 'GET',
+        method: options.body || options.file ? 'POST' : 'GET',
         headers: {
-          'Content-Type': 'application/json',
+          'Content-Type': options.file ? 'application/octet-stream' : 'application/json',
           ...(options.token && { Authorization: `Bearer ${options.token}` }),
         },
         signal: controller.signal,
         ...(options.body && { body: JSON.stringify(options.body) }),
+        ...(options.file && { body: options.file }),
       });
       if (response.status === 204) return undefined as T;
       const body: unknown = await response.json();

@@ -8,6 +8,7 @@ import styles from './shell.module.css';
 // Only hides links. The API decides who can open what.
 const ITEMS: { href: string; label: string; roles?: Role[] }[] = [
   { href: '/', label: 'Dashboard' },
+  { href: '/kyc', label: 'Identity checks', roles: ['ops'] },
   { href: '/staff', label: 'Staff and roles', roles: ['super_admin'] },
   { href: '/audit', label: 'Audit log', roles: ['super_admin'] },
 ];
@@ -20,7 +21,9 @@ export function Menu({ role }: { role: Role }) {
         <Link
           key={item.href}
           href={item.href}
-          aria-current={path === item.href ? 'page' : undefined}
+          aria-current={
+            (item.href === '/' ? path === '/' : path.startsWith(item.href)) ? 'page' : undefined
+          }
         >
           {item.label}
         </Link>

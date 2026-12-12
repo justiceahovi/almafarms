@@ -12,6 +12,8 @@ const GROUPS = [
   { value: '', label: 'Everything' },
   { value: 'auth.', label: 'Sign-in and accounts' },
   { value: 'staff.', label: 'Staff and roles' },
+  { value: 'profile.', label: 'Investor details' },
+  { value: 'kyc.', label: 'Identity checks' },
 ];
 
 const LABELS: Record<string, string> = {
@@ -28,6 +30,15 @@ const LABELS: Record<string, string> = {
   'staff.invite_accepted': 'Accepted the invite',
   'staff.updated': 'Role or status changed',
   'staff.access_reset': 'Access reset, new link made',
+  'profile.updated': 'Changed their details',
+  'kyc.document_uploaded': 'Uploaded a document',
+  'kyc.submitted': 'Sent identity check',
+  'kyc.result_received': 'Identity provider answered',
+  'kyc.case_viewed': 'Opened identity check',
+  'kyc.document_viewed': 'Opened a document',
+  'kyc.approved': 'Approved identity',
+  'kyc.rejected': 'Rejected identity',
+  'kyc.more_info': 'Asked for more information',
   'request.unlabelled': 'Change without a description',
 };
 
@@ -60,7 +71,7 @@ export default async function AuditPageView({ searchParams }: { searchParams: Pr
           in Ghana time.
         </p>
       </div>
-      <nav aria-label="Filter" className={styles.filters}>
+      <nav aria-label="Filter" className="filters">
         {GROUPS.map((group) => (
           <Link
             key={group.value}
@@ -98,7 +109,13 @@ export default async function AuditPageView({ searchParams }: { searchParams: Pr
                       {entry.actor.name ?? entry.actor.email}
                     </Link>
                   ) : (
-                    <span className="muted">{entry.ip ? 'Not signed in' : 'Server command'}</span>
+                    <span className="muted">
+                      {entry.action === 'kyc.result_received'
+                        ? 'Identity provider'
+                        : entry.ip
+                          ? 'Not signed in'
+                          : 'Server command'}
+                    </span>
                   )}
                 </td>
                 <td>{LABELS[entry.action] ?? entry.action}</td>
@@ -127,7 +144,7 @@ export default async function AuditPageView({ searchParams }: { searchParams: Pr
           </tbody>
         </table>
       </div>
-      <nav aria-label="Pages" className={styles.filters}>
+      <nav aria-label="Pages" className="filters">
         {query.before && <Link href={link({ before: undefined })}>Newest</Link>}
         {page.next && <Link href={link({ before: page.next })}>Older</Link>}
       </nav>

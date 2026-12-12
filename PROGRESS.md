@@ -3,7 +3,7 @@
 Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they are done and add the date. Spec: [SPEC.md](SPEC.md)
 
 **Last updated:** 2026-12-12
-**Current phase:** Phase 1, Accounts, roles and audit (built and tested locally; and tried on an Android phone; needs an SMS provider). Phase 0 hosting items are on hold while development stays local
+**Current phase:** Phase 2, Investor profile and KYC (built and tested locally with made-up identity results; needs a KYC provider). Phase 1 still needs an SMS provider. Phase 0 hosting items are on hold while development stays local
 
 ## Summary
 
@@ -11,7 +11,7 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 | --- | --- | --- | --- |
 | 0. Foundation | In progress | 2026-12-12 | |
 | 1. Accounts, roles and audit | In progress | 2026-12-12 | |
-| 2. Investor profile and KYC | Not started | | |
+| 2. Investor profile and KYC | In progress | 2026-12-12 | |
 | 3. Cycles, plans and deposits | Not started | | |
 | 4. Allocating to plans | Not started | | |
 | 5. Reports, notifications and support | Not started | | |
@@ -52,15 +52,15 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 
 ## Phase 2: Investor profile and KYC
 
-- [ ] investor_profiles, kyc_checks, documents tables
-- [ ] Profile screens
-- [ ] Investor type and qualified proof upload
-- [ ] Encrypted document storage, expiring links
-- [ ] KYC provider SDK in the app
-- [ ] KYC webhook with signature check
-- [ ] Admin KYC queue: approve, reject, request info
-- [ ] KYC notifications
-- [ ] Deposit reference issued on approval
+- [x] 2026-12-12: investor_profiles, kyc_checks, documents, notifications tables
+- [x] 2026-12-12: Profile screens, in the v3 design
+- [x] 2026-12-12: Investor type and qualified proof upload
+- [x] 2026-12-12: Encrypted document storage, links that work for 5 minutes for one staff member
+- [ ] KYC provider SDK in the app. Photos are taken with the phone's camera for now, and the result is made up. The real provider goes in `apps/api/src/kyc/kyc-provider.ts` and needs an account
+- [x] 2026-12-12: KYC webhook with signature check (tried with the made-up provider)
+- [x] 2026-12-12: Admin KYC queue: approve, reject, request info
+- [ ] KYC notifications. Shown in the app since 2026-12-12. Push needs Expo and Firebase accounts
+- [x] 2026-12-12: Deposit reference issued on approval
 
 ## Phase 3: Cycles, plans and deposits
 
@@ -141,3 +141,6 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 | 2026-12-12 | The app locks when it is opened and after 5 minutes away. It opens with a fingerprint or face, or the account password. The phone's PIN is not accepted, because it is often shared. |
 | 2026-12-12 | Staff invite links are copied from the admin site and sent by hand until there is an email provider. They work once, for 72 hours. Staff sign in again after 12 hours, investors after 60 days. |
 | 2026-12-12 | Lost authenticator or password for staff: another super admin uses "Reset access". If the only super admin is locked out, someone with server access must help, so have at least two. |
+| 2026-12-12 | Only the Operations role sees identity checks and documents, not super admins. One Ghana Card can be approved for one investor only. |
+| 2026-12-12 | Staff cannot approve when the provider's result is not a pass, also not in the database. An approved investor can be asked for more, which stops new investments until they are approved again. The deposit reference stays the same. |
+| 2026-12-12 | The app follows the v3 design: Inter only, navy and emerald, and 4 tabs (Home, Discover, Activity, Profile) in place of the 5 in the spec. |

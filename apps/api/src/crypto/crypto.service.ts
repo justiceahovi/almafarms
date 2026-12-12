@@ -3,6 +3,7 @@ import {
   createDecipheriv,
   createHash,
   createHmac,
+  hkdfSync,
   randomBytes,
   timingSafeEqual,
 } from 'node:crypto';
@@ -18,6 +19,7 @@ const ARGON2 = { memoryCost: 19_456, timeCost: 2, parallelism: 1 };
 export class CryptoService {
   private readonly authSecret: Buffer;
   private readonly encryptionKey: Buffer;
+  private readonly lookupKey: Buffer;
   private dummyHash?: Promise<string>;
 
   constructor(config: ConfigService<Env, true>) {
@@ -25,6 +27,7 @@ export class CryptoService {
     const encryption: string = config.get('ENCRYPTION_KEY', { infer: true });
     this.authSecret = Buffer.from(auth, 'base64');
     this.encryptionKey = Buffer.from(encryption, 'base64');
+    this.lookupKey = Buffer.from(hkdfSync('sha256', this.encryptionKey, '', 'lookup', 32));
   }
 
   hashPassword(password: string): Promise<string> {
@@ -54,6 +57,11 @@ export class CryptoService {
       .digest('base64url');
   }
 
+  /** Finds an encrypted value again without decrypting. The key keeps it from being guessed. */
+  lookupHash(value: string): string {
+    return createHmac('sha256', this.lookupKey).update(value).digest('base64url');
+  }
+
   equal(a: string, b: string): boolean {
     const left = Buffer.from(a);
     const right = Buffer.from(b);
@@ -62,21 +70,28 @@ export class CryptoService {
 
   /** `context` ties the value to its row, so it cannot be copied to another one. */
   encrypt(plain: string, context: string): string {
-    const iv = randomBytes(12);
-    const cipher = createCipheriv('aes-256-gcm', this.encryptionKey, iv).setAAD(
-      Buffer.from(context),
-    );
-    const body = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
-    return `v1.${Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64url')}`;
+    return `v1.${this.encryptBytes(Buffer.from(plain), context).toString('base64url')}`;
   }
 
   decrypt(value: string, context: string): string {
     if (!value.startsWith('v1.')) throw new Error('Unknown encryption version');
-    const data = Buffer.from(value.slice(3), 'base64url');
+    return this.decryptBytes(Buffer.from(value.slice(3), 'base64url'), context).toString('utf8');
+  }
+
+  encryptBytes(plain: Uint8Array, context: string): Buffer {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', this.encryptionKey, iv).setAAD(
+      Buffer.from(context),
+    );
+    const body = Buffer.concat([cipher.update(plain), cipher.final()]);
+    return Buffer.concat([iv, cipher.getAuthTag(), body]);
+  }
+
+  decryptBytes(data: Buffer, context: string): Buffer {
     const decipher = createDecipheriv('aes-256-gcm', this.encryptionKey, data.subarray(0, 12))
       .setAAD(Buffer.from(context))
       .setAuthTag(data.subarray(12, 28));
-    return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString('utf8');
+    return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]);
   }
 
   get signingKey(): Uint8Array {

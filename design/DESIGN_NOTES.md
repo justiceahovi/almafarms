@@ -1,4 +1,35 @@
-# Almafarms design notes (v0.1)
+# Almafarms design notes
+
+**Current direction: v3 Premium fintech (12 Dec 2026), from Jay's brief.** The mockups are on the design canvas, on the page "v3 Premium fintech"; v1 and the set-aside v2 are kept on their own pages.
+Tokens: `design/tokens.json` (v0.3, light and dark).
+
+## v3 Premium fintech
+
+Minimalist luxury: alabaster background, white cards with 1px borders, charcoal text, navy pill buttons, emerald for growth, Inter with tabular figures, 16 to 20 px radii, 1.5 px line icons, a frosted floating tab bar, and at most 3 data points per card. An obsidian dark mode of Home is included.
+
+**Screens:** Home (eye toggle hides balances, range pills redraw the chart), Plan detail, Invest bottom sheet (pick how many of a plan, limited by balance and cap), Deposit (bank transfer), Discover, Home in dark mode.
+
+### Where v3 departs from the brief, and why
+
+| Brief asked for | What v3 does | Why |
+| --- | --- | --- |
+| Today's gain/loss pill (+$420.50) | "+GHS 40,000 added" for the chosen range, plus "GHS 20,000 arriving" | Plans have no market price, and no returns may be shown until the board and legal approve them |
+| Portfolio value chart | Chart of money in Almafarms over time (it only rises with deposits) | Same reason: there is no daily value to chart |
+| 1D / 1W / 1M / 1Y / ALL | 1M / 3M / 6M / ALL | Daily ranges would be flat lines |
+| Holdings with ticker, logo, sparkline, % change | Plans with a tinted leaf icon, name, investment count and amount | No tickers or prices. Dropping the sparkline keeps rows to 3 data points |
+| Asset detail: share price, P/E, market cap, dividend yield, 52W range | Plan detail: fixed amount, cycle funding chart, cycle close date, crops funded, term, risk level | Those are stock metrics. Term and risk show "[Set by board]" until decided |
+| Your position: shares, equity, total return | Investments, value, and "Return: Set by board" | No returns yet |
+| Sell button | "Terms" button | Investors can't sell a plan in the app |
+| Buy sheet with $ amount input and $50/$100/$500/Max | Amount comes from how many plans: 1, 2, 3, Max. Options that go over the balance or cap are disabled | Plan amounts are fixed (spec rule 3) |
+| "Swipe to invest" | "Swipe to review and sign" | Each investment needs a signed agreement first (spec rule 4) |
+| Advanced order types dropdown | A plan switcher in the same corner | There are no limit or stop orders |
+| Emerald #10B981 and coral #EF4444 as text colours | #10B981 used for fills and the chart; text uses #047857 and #DC2626 | The brief's colours fail WCAG AA as text on white (about 2.5:1 and 3.8:1) |
+| Withdraw | Kept as a button | Whether uninvested balance can be withdrawn is still an open board item |
+| 4 tabs: Home, Discover, Activity, Profile | As asked | This replaces the spec's 5 tabs: Portfolio moves into Home, and Reports into Discover |
+
+---
+
+# Earlier: v0.1 "Field ledger" (kept for reference)
 
 12 Dec 2026 · First design direction for the investor app and the staff admin.
 

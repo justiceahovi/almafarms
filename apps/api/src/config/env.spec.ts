@@ -36,6 +36,13 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...env, NODE_ENV: 'production' })).toThrow(/SMS_PROVIDER/);
   });
 
+  it('refuses made-up identity results in production, and a provider without a secret', () => {
+    const env = { ...valid, KYC_PROVIDER: 'test', KYC_WEBHOOK_SECRET: 'x'.repeat(32) };
+    expect(validateEnv(env).KYC_PROVIDER).toBe('test');
+    expect(() => validateEnv({ ...env, NODE_ENV: 'production' })).toThrow(/KYC_PROVIDER/);
+    expect(() => validateEnv({ ...valid, KYC_PROVIDER: 'test' })).toThrow(/KYC_WEBHOOK_SECRET/);
+  });
+
   it('refuses a short key', () => {
     expect(() => validateEnv({ ...valid, AUTH_SECRET: 'c2hvcnQ=' })).toThrow(/AUTH_SECRET/);
   });

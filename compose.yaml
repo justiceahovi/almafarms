@@ -12,6 +12,9 @@ x-api: &api
     AUTH_SECRET: ${AUTH_SECRET:?}
     ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
     SMS_PROVIDER: ${SMS_PROVIDER:-none}
+    KYC_PROVIDER: ${KYC_PROVIDER:-none}
+    KYC_CALLBACK_URL: https://${API_DOMAIN:?}/v1/kyc/webhook
+    DOCUMENTS_DIR: /data/documents
     SENTRY_DSN: ${SENTRY_DSN:-}
     SENTRY_ENVIRONMENT: ${ENVIRONMENT:-staging}
   networks: [internal, edge]
@@ -50,6 +53,7 @@ services:
 
   api:
     <<: *api
+    volumes: ['documents:/data/documents']
     depends_on: &api-needs
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
@@ -124,6 +128,7 @@ services:
       PGUSER: almafarms
       PGPASSWORD: ${POSTGRES_PASSWORD:?}
       PGDATABASE: almafarms
+    volumes: ['documents:/documents:ro']
     networks: [internal, edge]
     depends_on:
       postgres: { condition: service_healthy }
@@ -137,5 +142,6 @@ networks:
 
 volumes:
   caddy:
+  documents:
   postgres:
   redis:

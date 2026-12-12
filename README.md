@@ -17,7 +17,7 @@ Needs Node 22.12 or newer (the servers use 24), Docker, and about 10 GB of free 
 ```sh
 corepack enable
 pnpm install
-cp apps/api/.env.example apps/api/.env   # then fill in AUTH_SECRET and ENCRYPTION_KEY
+cp apps/api/.env.example apps/api/.env   # then fill in AUTH_SECRET, ENCRYPTION_KEY and KYC_WEBHOOK_SECRET
 pnpm services:up      # Postgres on 5440, Redis on 6390
 pnpm db:migrate
 pnpm dev              # API on http://localhost:4000/v1/health, admin on http://localhost:3000
@@ -38,6 +38,8 @@ pnpm dev:mobile                           # scan the code with a phone on the sa
 
 No SMS is sent in development (`SMS_PROVIDER=console`). The app shows the code on the screen, and the API prints it in its log. Press `w` in the mobile terminal to open the app in a browser, where it forgets you on reload and has no fingerprint or face unlock.
 
+Identity checks are made up in development (`KYC_PROVIDER=test`) and need the worker running. A Ghana Card number that ends in 9 fails the check, every other one passes. Only staff with the Operations role can review them, so invite one from the admin site.
+
 Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e` (needs `services:up`), `pnpm build`.
 
 To install the app itself on an Android phone connected by USB, which fingerprint unlock needs:
@@ -56,6 +58,7 @@ Change the database by editing `apps/api/prisma/schema.prisma` and running `pnpm
 
 - Every endpoint needs `@Public()`, `@Roles(...)` or `@AnyRole()`. One without any of them is refused to everybody.
 - Every change calls `AuditService.record` inside the transaction that makes it. A forgotten call still leaves a `request.unlabelled` entry.
+- Open a stored document only through `DocumentService`, which checks the link, who is asking, and logs it. Never put a file in a public folder.
 - Never put passwords, codes, tokens or ID numbers in an audit entry. The database refuses to edit or delete entries.
 
 ## Run the full system in Docker
@@ -92,6 +95,8 @@ ssh deploy@SERVER 'cd /opt/almafarms && docker compose exec -T backup restore-te
 ```
 
 Add `--keep` to keep the restored database, which is the first step of a real recovery.
+
+ID photos and proofs are copied to the same storage, under `documents`. They stay encrypted with `ENCRYPTION_KEY`, and the database restore test does not cover them. To recover, copy that folder back into the `documents` volume.
 
 ## Error tracking and uptime
 

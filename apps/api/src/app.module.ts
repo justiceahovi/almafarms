@@ -6,6 +6,7 @@ import { AuditInterceptor } from './audit/audit.interceptor.js';
 import { AccessGuard } from './auth/access.js';
 import { AppConfigModule } from './config/config.module.js';
 import { HealthModule } from './health/health.module.js';
+import { KycModule } from './kyc/kyc.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { QueueModule } from './queue/queue.module.js';
 
@@ -16,6 +17,7 @@ import { QueueModule } from './queue/queue.module.js';
     PrismaModule,
     QueueModule,
     AccountsModule,
+    KycModule,
     HealthModule,
   ],
   providers: [

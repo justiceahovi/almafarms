@@ -7,6 +7,7 @@ dist/
 expo-env.d.ts
 next-env.d.ts
 apps/api/src/generated/
+apps/api/data/
 apps/mobile/ios/
 apps/mobile/android/
 .cxx/
