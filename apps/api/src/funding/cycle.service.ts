@@ -1,5 +1,5 @@
 import type { Cycle as CycleView, cycleSchema, cycleStatusSchema } from '@almafarms/shared';
-import { acceptsInvestments, today } from '@almafarms/shared';
+import { acceptsInvestments, formatGhs, today } from '@almafarms/shared';
 import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 import { AuditService } from '../audit/audit.service.js';
@@ -33,18 +33,27 @@ export class CycleService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(): Promise<CycleView[]> {
-    const cycles = await this.prisma.cycle.findMany({
+  async list(db: Prisma.TransactionClient = this.prisma): Promise<CycleView[]> {
+    const cycles = await db.cycle.findMany({
       orderBy: [{ opensOn: 'desc' }, { id: 'desc' }],
     });
     return cycles.map(toView);
   }
 
   /** The cycle people can invest in today, if there is one. */
-  async current(): Promise<CycleView | null> {
-    const cycle = await this.prisma.cycle.findFirst({ where: { status: 'open' } });
+  async current(db: Prisma.TransactionClient = this.prisma): Promise<CycleView | null> {
+    const cycle = await db.cycle.findFirst({ where: { status: 'open' } });
     const view = cycle && toView(cycle);
     return view && acceptsInvestments(view) ? view : null;
+  }
+
+  /** What people have invested in it so far. */
+  async raised(db: Prisma.TransactionClient, id: string): Promise<number> {
+    const { _sum } = await db.investment.aggregate({
+      where: { cycleId: id, status: 'active' },
+      _sum: { amountPesewas: true },
+    });
+    return Number(_sum.amountPesewas ?? 0);
   }
 
   create(input: z.output<typeof cycleSchema>): Promise<CycleView> {
@@ -65,6 +74,13 @@ export class CycleService {
       const before = await this.lock(db, id);
       if (before.status === 'settled') {
         throw conflict('cycle_settled', 'This cycle is settled and cannot change any more.');
+      }
+      const raised = await this.raised(db, id);
+      if (input.targetPesewas < raised) {
+        throw conflict(
+          'target_too_low',
+          `People have already invested ${formatGhs(raised)}. The target cannot be lower.`,
+        );
       }
       const after = toView(await db.cycle.update({ where: { id }, data: toData(input) }));
       await this.audit.record(db, {
@@ -109,7 +125,8 @@ export class CycleService {
     });
   }
 
-  private async lock(db: Prisma.TransactionClient, id: string): Promise<CycleView> {
+  /** Makes changes to a cycle, and investments in it, wait for each other. */
+  async lock(db: Prisma.TransactionClient, id: string): Promise<CycleView> {
     await db.$queryRaw`SELECT 1 FROM cycles WHERE id = ${id}::uuid FOR UPDATE`;
     const cycle = await db.cycle.findUnique({ where: { id } });
     if (!cycle) throw notFound('No such cycle');

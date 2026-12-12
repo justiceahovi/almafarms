@@ -1,0 +1,187 @@
+import { z } from 'zod';
+import type { Cycle, InvestorSummary, StaffFile } from './funding.js';
+import { formatGhs } from './money.js';
+
+/** A single order stays small enough to make its agreements while the person waits. */
+export const MAX_INVESTMENTS_PER_ORDER = 20;
+
+export const orderItemSchema = z.object({
+  planId: z.uuid(),
+  /** The version whose terms were on the screen. */
+  version: z.number().int().positive(),
+  count: z.number().int().min(1).max(MAX_INVESTMENTS_PER_ORDER),
+});
+export const orderSchema = z.object({
+  items: z
+    .array(orderItemSchema)
+    .min(1, 'Choose at least one plan')
+    .max(20)
+    .refine((items) => new Set(items.map(({ planId }) => planId)).size === items.length)
+    .refine(
+      (items) => items.reduce((sum, { count }) => sum + count, 0) <= MAX_INVESTMENTS_PER_ORDER,
+      `Choose at most ${MAX_INVESTMENTS_PER_ORDER} at a time`,
+    ),
+  signedName: z.string().trim().min(3, 'Type your full name').max(120, 'Type your full name'),
+});
+export type OrderItem = z.infer<typeof orderItemSchema>;
+
+/** The same name, whatever the capitals and spaces. */
+export const sameName = (one: string, other: string): boolean => {
+  const plain = (name: string) => name.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+  return plain(one) === plain(other);
+};
+
+export const investmentNumber = (number: number): string =>
+  `INV-${String(number).padStart(5, '0')}`;
+
+/** How much more can be invested under each rule. Null where a rule does not apply. */
+export interface InvestmentLimits {
+  balancePesewas: number;
+  cap: { pesewas: number; leftPesewas: number };
+  /** Retail investors only: a part of their income, counted over the last 12 months. */
+  income: { percent: number; pesewas: number; leftPesewas: number } | null;
+  cycleLeftPesewas: number;
+}
+
+/** Why a total cannot be invested, or null when it can. The app and the API both ask this. */
+export function limitProblem(
+  limits: InvestmentLimits,
+  totalPesewas: number,
+): { code: string; message: string } | null {
+  const { balancePesewas, cap, income, cycleLeftPesewas } = limits;
+  if (totalPesewas > cap.leftPesewas) {
+    return {
+      code: 'over_cap',
+      message: `One person can invest ${formatGhs(cap.pesewas)} in a cycle. You have ${formatGhs(cap.leftPesewas)} left.`,
+    };
+  }
+  if (income && totalPesewas > income.leftPesewas) {
+    return {
+      code: 'over_income_limit',
+      message: `You can invest ${income.percent}% of your yearly income in 12 months, which is ${formatGhs(income.pesewas)}. You have ${formatGhs(income.leftPesewas)} left.`,
+    };
+  }
+  if (totalPesewas > cycleLeftPesewas) {
+    return {
+      code: 'cycle_full',
+      message: `Only ${formatGhs(cycleLeftPesewas)} can still be invested in this cycle.`,
+    };
+  }
+  if (totalPesewas > balancePesewas) {
+    return {
+      code: 'balance_too_low',
+      message: `You need ${formatGhs(totalPesewas - balancePesewas)} more in your balance.`,
+    };
+  }
+  return null;
+}
+
+export const INVESTMENT_STATUSES = ['active', 'cancelled'] as const;
+export type InvestmentStatus = (typeof INVESTMENT_STATUSES)[number];
+
+export interface OfferedPlan {
+  id: string;
+  version: number;
+  name: string;
+  amountPesewas: number;
+}
+/** A plan with everything that is signed. */
+export interface PlanTerms extends OfferedPlan {
+  terms: string;
+  riskNotice: string;
+}
+
+export interface Investment {
+  id: string;
+  number: number;
+  planId: string;
+  planName: string;
+  cycleName: string;
+  amountPesewas: number;
+  status: InvestmentStatus;
+  signedAt: string;
+}
+
+export interface Investing {
+  /** Null until the identity check is approved. The name to sign with. */
+  fullName: string | null;
+  cycle:
+    | (Pick<Cycle, 'name' | 'opensOn' | 'closesOn' | 'targetPesewas'> & {
+        raisedPesewas: number;
+      })
+    | null;
+  plans: OfferedPlan[];
+  /** Null while there is nothing to invest in, or the person is not approved. */
+  limits: InvestmentLimits | null;
+  /** Newest first. */
+  investments: Investment[];
+}
+
+export const investmentQuerySchema = z.object({
+  /** `cancelling` are the ones where a cancellation waits for a second person. */
+  status: z.enum([...INVESTMENT_STATUSES, 'cancelling']).default('active'),
+  planId: z.uuid().optional(),
+  cycleId: z.uuid().optional(),
+  /** Name, phone or deposit reference of the investor. */
+  q: z.string().trim().min(2).max(100).optional(),
+  after: z.uuid().optional(),
+});
+export type InvestmentQuery = z.infer<typeof investmentQuerySchema>;
+export const decideCancellationSchema = z.object({
+  approve: z.boolean(),
+  note: z.string().trim().max(500, 'Use at most 500 characters').default(''),
+});
+
+export interface InvestmentItem extends Investment {
+  investor: InvestorSummary;
+  /** A cancellation waits for a second person. */
+  cancelling: boolean;
+}
+export interface InvestmentPage {
+  items: InvestmentItem[];
+  next: string | null;
+  /** Everything that matches, not only this page. */
+  total: { count: number; amountPesewas: number };
+  cancelling: number;
+  /** To filter by. */
+  plans: { id: string; name: string }[];
+  cycles: { id: string; name: string }[];
+}
+export interface InvestmentDetail extends InvestmentItem {
+  planVersion: number;
+  signedName: string;
+  agreement: StaffFile;
+  balancePesewas: number;
+  /** Newest first. */
+  cancellations: {
+    id: string;
+    status: 'requested' | 'approved' | 'declined';
+    reason: string;
+    requestedBy: string;
+    requestedAt: string;
+    decidedBy: string | null;
+    decidedAt: string | null;
+    note: string | null;
+    /** False for the person who asked. */
+    canApprove: boolean;
+  }[];
+}
+
+export interface Dashboard {
+  /** The open cycle, or else the newest one that has been open. */
+  cycle:
+    | (Pick<Cycle, 'id' | 'name' | 'status' | 'opensOn' | 'closesOn' | 'targetPesewas'> & {
+        raisedPesewas: number;
+        investors: number;
+        plans: {
+          id: string;
+          name: string;
+          investors: number;
+          investments: number;
+          amountPesewas: number;
+        }[];
+      })
+    | null;
+  uninvested: { pesewas: number; investors: number };
+  waiting: { kyc: number; deposits: number; unmatched: number; cancellations: number };
+}

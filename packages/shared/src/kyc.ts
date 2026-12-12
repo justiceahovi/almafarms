@@ -207,6 +207,8 @@ export const NOTIFICATION_KINDS = [
   'kyc_more_info',
   'deposit_credited',
   'receipt_not_used',
+  'investment_made',
+  'investment_cancelled',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 export interface Notification {

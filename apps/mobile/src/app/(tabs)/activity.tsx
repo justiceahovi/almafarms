@@ -1,24 +1,40 @@
 import { DepositRows, ReceiptRows } from '@/components/deposit-rows';
+import { InvestmentRows } from '@/components/investment-rows';
 import { LoadState } from '@/components/load-state';
-import { Body, Card, Screen, Title } from '@/components/ui';
+import { Body, Card, Heading, Screen, Title } from '@/components/ui';
+import { useHiddenBalance } from '@/lib/use-hidden-balance';
 import { useLoad } from '@/lib/use-load';
-import type { Funding } from '@almafarms/shared';
+import type { Funding, Investing } from '@almafarms/shared';
 
 export default function ActivityScreen() {
-  const { data, error, reload } = useLoad<Funding>('me/funding');
+  const money = useLoad<Funding>('me/funding');
+  const investing = useLoad<Investing>('me/investing');
+  const [hidden] = useHiddenBalance();
+  const reload = () => Promise.all([money.reload(), investing.reload()]);
+  const funding = money.data;
+  const investments = investing.data?.investments;
   return (
     <Screen tab onRefresh={reload}>
       <Title>Activity</Title>
-      {data ? (
-        <Card>
-          <ReceiptRows receipts={data.receipts} />
-          <DepositRows deposits={data.deposits} />
-          {data.receipts.length + data.deposits.length === 0 && (
-            <Body muted>Nothing yet. Your deposits and investments will appear here.</Body>
+      {funding && investments ? (
+        <>
+          {investments.length > 0 && (
+            <Card>
+              <Heading>Investments</Heading>
+              <InvestmentRows investments={investments} hidden={hidden} />
+            </Card>
           )}
-        </Card>
+          <Card>
+            <Heading>Deposits</Heading>
+            <ReceiptRows receipts={funding.receipts} />
+            <DepositRows deposits={funding.deposits} />
+            {funding.receipts.length + funding.deposits.length === 0 && (
+              <Body muted>Nothing yet. Your bank transfers will appear here.</Body>
+            )}
+          </Card>
+        </>
       ) : (
-        <LoadState error={error} retry={reload} />
+        <LoadState error={money.error ?? investing.error} retry={reload} />
       )}
     </Screen>
   );

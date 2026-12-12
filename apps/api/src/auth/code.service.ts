@@ -11,7 +11,8 @@ import { SmsService } from '../sms/sms.service.js';
 const LIFETIME_SECONDS = 10 * 60;
 const MAX_ATTEMPTS = 5;
 
-const codeExpired = () => badRequest('code_expired', 'This code has expired. Ask for a new one.');
+export const codeExpired = () =>
+  badRequest('code_expired', 'This code has expired. Ask for a new one.');
 
 @Injectable()
 export class CodeService {

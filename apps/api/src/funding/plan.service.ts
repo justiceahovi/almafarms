@@ -17,6 +17,7 @@ function toView({ id, active, versions: [latest] }: PlanWithLatest): PlanView {
     id,
     active,
     version: latest.version,
+    versionId: latest.id,
     name: latest.name,
     amountPesewas: Number(latest.amountPesewas),
     terms: latest.terms,
@@ -33,8 +34,8 @@ export class PlanService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(): Promise<PlanView[]> {
-    const plans = await this.prisma.plan.findMany({
+  async list(db: Prisma.TransactionClient = this.prisma): Promise<PlanView[]> {
+    const plans = await db.plan.findMany({
       orderBy: { position: 'asc' },
       include: withLatest,
     });

@@ -62,6 +62,10 @@ model User {
   ledgerEntries    LedgerEntry[] @relation("ledgerInvestor")
   ledgerCreated    LedgerEntry[] @relation("ledgerCreator")
 
+  investments            Investment[]
+  cancellationsRequested InvestmentCancellation[] @relation("cancellationRequester")
+  cancellationsDecided   InvestmentCancellation[] @relation("cancellationDecider")
+
   @@index([role, status])
   @@map("users")
 }
@@ -99,6 +103,7 @@ model RefreshToken {
 enum CodePurpose {
   sign_up
   password_reset
+  invest
 }
 
 /// A one-time code sent by SMS.
@@ -259,6 +264,7 @@ enum DocumentKind {
   selfie
   qualified_proof
   deposit_receipt
+  investment_agreement
 }
 
 /// The file itself is encrypted in document storage, under storage_key.
@@ -276,10 +282,11 @@ model Document {
   closedAt    DateTime?    @map("closed_at") @db.Timestamptz(3)
   closedBy    String?      @map("closed_by") @db.Uuid
 
-  owner     User       @relation("owner", fields: [ownerId], references: [id], onDelete: Restrict)
-  closer    User?      @relation("receiptCloser", fields: [closedBy], references: [id], onDelete: Restrict)
+  owner     User        @relation("owner", fields: [ownerId], references: [id], onDelete: Restrict)
+  closer    User?       @relation("receiptCloser", fields: [closedBy], references: [id], onDelete: Restrict)
   kycChecks KycCheck[]
   deposits  Deposit[]
+  agreement Investment?
 
   @@index([ownerId, kind, id])
   @@map("documents")
@@ -319,6 +326,8 @@ model Cycle {
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  investments Investment[]
+
   @@map("cycles")
 }
 
@@ -348,6 +357,8 @@ model PlanVersion {
 
   plan    Plan  @relation(fields: [planId], references: [id], onDelete: Restrict)
   creator User? @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+
+  investments Investment[]
 
   @@unique([planId, version])
   @@map("plan_versions")
@@ -413,6 +424,7 @@ model LedgerEntry {
   /// Positive adds to the balance, negative takes from it.
   amountPesewas BigInt     @map("amount_pesewas")
   depositId     String?    @unique @map("deposit_id") @db.Uuid
+  investmentId  String?    @map("investment_id") @db.Uuid
   createdBy     String     @map("created_by") @db.Uuid
   at            DateTime   @default(now()) @db.Timestamptz(3)
 
@@ -420,6 +432,74 @@ model LedgerEntry {
   creator  User     @relation("ledgerCreator", fields: [createdBy], references: [id], onDelete: Restrict)
   deposit  Deposit? @relation(fields: [depositId], references: [id], onDelete: Restrict)
 
+  investment Investment? @relation(fields: [investmentId], references: [id], onDelete: Restrict)
+
+  // Taken from the balance once, and given back at most once.
+  @@unique([investmentId, type])
   @@index([investorId, id])
   @@map("ledger_entries")
+}
+
+enum InvestmentStatus {
+  active
+  cancelled
+}
+
+/// One plan bought once, with its own signed agreement. Only the status ever changes.
+model Investment {
+  id                  String           @id @default(uuid(7)) @db.Uuid
+  /// Shown as INV-00001. Taken before the agreement is written, so numbers can be skipped.
+  number              Int              @unique @default(autoincrement())
+  investorId          String           @map("investor_id") @db.Uuid
+  cycleId             String           @map("cycle_id") @db.Uuid
+  /// The exact terms that were signed.
+  planVersionId       String           @map("plan_version_id") @db.Uuid
+  amountPesewas       BigInt           @map("amount_pesewas")
+  status              InvestmentStatus @default(active)
+  agreementDocumentId String           @unique @map("agreement_document_id") @db.Uuid
+  signedName          String           @map("signed_name")
+  /// Where the one-time code went.
+  signedPhone         String           @map("signed_phone")
+  signedIp            String?          @map("signed_ip")
+  signedAt            DateTime         @map("signed_at") @db.Timestamptz(3)
+
+  investor      User                     @relation(fields: [investorId], references: [id], onDelete: Restrict)
+  cycle         Cycle                    @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  planVersion   PlanVersion              @relation(fields: [planVersionId], references: [id], onDelete: Restrict)
+  agreement     Document                 @relation(fields: [agreementDocumentId], references: [id], onDelete: Restrict)
+  ledgerEntries LedgerEntry[]
+  cancellations InvestmentCancellation[]
+
+  @@index([investorId, id])
+  @@index([cycleId, status])
+  @@index([status, id])
+  @@map("investments")
+}
+
+enum CancellationStatus {
+  requested
+  approved
+  declined
+}
+
+/// One staff member asks, another decides. Approval returns the money to the balance.
+model InvestmentCancellation {
+  id           String             @id @default(uuid(7)) @db.Uuid
+  investmentId String             @map("investment_id") @db.Uuid
+  status       CancellationStatus @default(requested)
+  /// The investor sees it when the cancellation is approved.
+  reason       String
+  requestedBy  String             @map("requested_by") @db.Uuid
+  requestedAt  DateTime           @default(now()) @map("requested_at") @db.Timestamptz(3)
+  decidedBy    String?            @map("decided_by") @db.Uuid
+  decidedAt    DateTime?          @map("decided_at") @db.Timestamptz(3)
+  note         String?
+
+  investment Investment @relation(fields: [investmentId], references: [id], onDelete: Restrict)
+  requester  User       @relation("cancellationRequester", fields: [requestedBy], references: [id], onDelete: Restrict)
+  decider    User?      @relation("cancellationDecider", fields: [decidedBy], references: [id], onDelete: Restrict)
+
+  @@index([investmentId, id])
+  @@index([status, id])
+  @@map("investment_cancellations")
 }

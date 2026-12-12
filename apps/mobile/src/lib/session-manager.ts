@@ -53,6 +53,9 @@ export class SessionManager {
 
   getState = (): SessionState => this.state;
 
+  /** The full address of something on the server. */
+  url = (path: string): string => `${this.baseUrl}/v1/${path}`;
+
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -148,7 +151,7 @@ export class SessionManager {
       options.file ? 120_000 : 20_000,
     );
     try {
-      const response = await this.fetcher(`${this.baseUrl}/v1/${path}`, {
+      const response = await this.fetcher(this.url(path), {
         method: options.body || options.file ? 'POST' : 'GET',
         headers: {
           'Content-Type': options.file ? 'application/octet-stream' : 'application/json',

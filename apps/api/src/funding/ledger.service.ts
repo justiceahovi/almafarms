@@ -37,19 +37,55 @@ export class LedgerService {
     });
   }
 
-  /** The balance after each change, oldest first. */
+  /** Takes the money for new investments. The database refuses more than the balance. */
+  async payInvestments(
+    db: Prisma.TransactionClient,
+    investments: { id: string; investorId: string; amountPesewas: bigint }[],
+  ): Promise<void> {
+    await db.ledgerEntry.createMany({
+      data: investments.map(({ id, investorId, amountPesewas }) => ({
+        investorId,
+        type: 'investment' as const,
+        amountPesewas: -amountPesewas,
+        investmentId: id,
+        createdBy: investorId,
+      })),
+    });
+  }
+
+  /** Gives the money of a cancelled investment back to the balance. */
+  async refundInvestment(
+    db: Prisma.TransactionClient,
+    investment: { id: string; investorId: string; amountPesewas: bigint },
+    staffId: string,
+  ): Promise<void> {
+    await db.ledgerEntry.create({
+      data: {
+        investorId: investment.investorId,
+        type: 'refund',
+        amountPesewas: investment.amountPesewas,
+        investmentId: investment.id,
+        createdBy: staffId,
+      },
+    });
+  }
+
+  /**
+   * Balance and investments together, after each change, oldest first. Investing moves money
+   * between the two, so it does not change the total.
+   */
   async history(
     db: Prisma.TransactionClient,
     investorId: string,
-  ): Promise<{ at: string; balancePesewas: number }[]> {
+  ): Promise<{ at: string; totalPesewas: number }[]> {
     const entries = await db.ledgerEntry.findMany({
-      where: { investorId },
+      where: { investorId, investmentId: null },
       orderBy: { id: 'asc' },
     });
-    let balance = 0;
+    let total = 0;
     return entries.map(({ at, amountPesewas }) => {
-      balance += Number(amountPesewas);
-      return { at: at.toISOString(), balancePesewas: balance };
+      total += Number(amountPesewas);
+      return { at: at.toISOString(), totalPesewas: total };
     });
   }
 }

@@ -73,7 +73,10 @@ function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="change-password" />
           <Stack.Screen name="deposit" />
+          <Stack.Screen name="invest" />
           <Stack.Screen name="notifications" />
+          <Stack.Screen name="plan/[id]" />
+          <Stack.Screen name="portfolio" />
           <Stack.Screen name="verify/index" />
           <Stack.Screen name="verify/details" />
           <Stack.Screen name="verify/income" />

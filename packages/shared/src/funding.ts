@@ -58,6 +58,7 @@ export interface Plan {
   id: string;
   active: boolean;
   version: number;
+  versionId: string;
   name: string;
   amountPesewas: number;
   terms: string;
@@ -167,7 +168,9 @@ export interface Funding {
   depositReference: string | null;
   /** Null until the company has chosen its account, or while there is no reference. */
   bankAccount: BankAccount | null;
+  /** Not invested yet. */
   balancePesewas: number;
+  investedPesewas: number;
   /** Recorded by one person and waiting for the second. Not spendable. */
   arrivingPesewas: number;
   /** Newest first. */
@@ -179,7 +182,7 @@ export interface Funding {
   }[];
   /** Receipts our team has not matched yet. Newest first. */
   receipts: { id: string; uploadedAt: string }[];
-  /** The balance after each change. Oldest first. */
-  history: { at: string; balancePesewas: number }[];
+  /** Balance and investments together, after each time money came in. Oldest first. */
+  history: { at: string; totalPesewas: number }[];
   cycle: Pick<Cycle, 'name' | 'opensOn' | 'closesOn'> | null;
 }

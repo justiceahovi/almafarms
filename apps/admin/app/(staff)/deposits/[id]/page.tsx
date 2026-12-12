@@ -8,7 +8,7 @@ import { ApiFailure, api, currentStaff } from '@/lib/api';
 import { formatDateTime, formatDay } from '@/lib/format';
 import { rejectDeposit } from '../actions';
 import { STATUS } from '../labels';
-import { ReasonForm } from '../reason-form';
+import { ReasonForm } from '@/components/reason-form';
 import { ConfirmForm } from './confirm-form';
 import { MatchForm } from './match-form';
 

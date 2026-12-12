@@ -12,6 +12,13 @@ import { detectFileType } from './file-type.js';
 
 const LINK_SECONDS = 5 * 60;
 const LINK = 'document';
+const OWN_LINK = 'own-document';
+const VIEWED: Partial<Record<Document['kind'], string>> = {
+  deposit_receipt: 'deposit.receipt_viewed',
+  investment_agreement: 'investment.agreement_viewed',
+};
+
+type StoredFile = Pick<Document, 'storageKey' | 'contentType' | 'size' | 'sha256'>;
 
 @Injectable()
 export class DocumentService {
@@ -37,21 +44,14 @@ export class DocumentService {
       );
     }
 
-    const storageKey = randomUUID();
-    await this.store.write(storageKey, content);
-    try {
-      const { document, replaced } = await this.prisma.$transaction(async (db) => {
+    const { document, replaced } = await this.withFiles([content], contentType, ([file]) =>
+      this.prisma.$transaction(async (db) => {
         await lockInvestor(db, user.id, 'full');
         const unsent = { ownerId: user.id, kind, kycChecks: { none: {} } };
         const replaced = await db.document.findMany({ where: unsent });
         await db.document.deleteMany({ where: unsent });
         const document = await db.document.create({
-          data: {
-            ownerId: user.id,
-            kind,
-            storageKey,
-            ...describe(content, contentType),
-          },
+          data: { ownerId: user.id, kind, ...file! },
         });
         await this.audit.record(db, {
           action: 'kyc.document_uploaded',
@@ -60,13 +60,10 @@ export class DocumentService {
           after: { kind },
         });
         return { document, replaced };
-      });
-      await Promise.all(replaced.map((old) => this.discard(old.storageKey)));
-      return document;
-    } catch (error) {
-      await this.discard(storageKey);
-      throw error;
-    }
+      }),
+    );
+    await Promise.all(replaced.map((old) => this.discard(old.storageKey)));
+    return document;
   }
 
   /** Proof of a bank transfer, from the investor or from staff who got it another way. */
@@ -74,17 +71,10 @@ export class DocumentService {
     const content = await readLimited(body);
     const contentType = detectFileType(content);
     if (!contentType) throw badRequest('unsupported_file', 'Use a photo (JPG or PNG) or a PDF');
-    const storageKey = randomUUID();
-    await this.store.write(storageKey, content);
-    try {
-      return await this.prisma.$transaction(async (db) => {
+    return this.withFiles([content], contentType, ([file]) =>
+      this.prisma.$transaction(async (db) => {
         const document = await db.document.create({
-          data: {
-            ownerId: owner.id,
-            kind: 'deposit_receipt',
-            ...describe(content, contentType),
-            storageKey,
-          },
+          data: { ownerId: owner.id, kind: 'deposit_receipt', ...file! },
         });
         await this.audit.record(db, {
           action: 'deposit.receipt_uploaded',
@@ -92,9 +82,29 @@ export class DocumentService {
           entityId: owner.id,
         });
         return document;
-      });
+      }),
+    );
+  }
+
+  /** Stores files, then runs the work that saves rows for them. Removes them if it fails. */
+  async withFiles<T>(
+    contents: Buffer[],
+    contentType: string,
+    work: (files: StoredFile[]) => Promise<T>,
+  ): Promise<T> {
+    const files = contents.map((content) => ({
+      storageKey: randomUUID(),
+      contentType,
+      size: content.length,
+      sha256: createHash('sha256').update(content).digest('hex'),
+    }));
+    try {
+      await Promise.all(
+        files.map(({ storageKey }, index) => this.store.write(storageKey, contents[index]!)),
+      );
+      return await work(files);
     } catch (error) {
-      await this.discard(storageKey);
+      await Promise.all(files.map(({ storageKey }) => this.discard(storageKey)));
       throw error;
     }
   }
@@ -102,6 +112,21 @@ export class DocumentService {
   /** Expires in minutes, and works only for the person it was made for. */
   link(document: Document, viewer: User): Promise<string> {
     return this.sessions.sign({ doc: document.id, sub: viewer.id }, LINK, LINK_SECONDS);
+  }
+
+  /** For the owner, to open in a browser where they are not signed in. */
+  ownLink(document: Document): Promise<string> {
+    return this.sessions.sign({ doc: document.id }, OWN_LINK, LINK_SECONDS);
+  }
+
+  async openOwn(link: string): Promise<{ document: Document; content: Buffer }> {
+    const claims = await this.sessions.verify(link, OWN_LINK);
+    const document =
+      typeof claims?.doc === 'string'
+        ? await this.prisma.document.findUnique({ where: { id: claims.doc } })
+        : null;
+    if (!document) throw notFound('This link has expired. Open it from the app again.');
+    return { document, content: await this.store.read(document.storageKey) };
   }
 
   async open(link: string, viewer: User): Promise<{ document: Document; content: Buffer }> {
@@ -113,8 +138,7 @@ export class DocumentService {
     if (!document) throw notFound('This link has expired. Reload the page and try again.');
     const content = await this.store.read(document.storageKey);
     await this.audit.record(this.prisma, {
-      action:
-        document.kind === 'deposit_receipt' ? 'deposit.receipt_viewed' : 'kyc.document_viewed',
+      action: VIEWED[document.kind] ?? 'kyc.document_viewed',
       entity: 'user',
       entityId: document.ownerId,
       after: { kind: document.kind },
@@ -129,12 +153,6 @@ export class DocumentService {
     });
   }
 }
-
-const describe = (content: Buffer, contentType: string) => ({
-  contentType,
-  size: content.length,
-  sha256: createHash('sha256').update(content).digest('hex'),
-});
 
 /** Stops reading at the limit, whatever size the sender announced. */
 async function readLimited(body: AsyncIterable<Buffer>): Promise<Buffer> {

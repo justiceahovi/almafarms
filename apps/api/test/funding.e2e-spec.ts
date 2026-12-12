@@ -12,35 +12,26 @@ import type {
 } from '@almafarms/shared';
 import { today } from '@almafarms/shared';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AppModule } from '../src/app.module.js';
-import { SessionService } from '../src/auth/session.service.js';
-import type { Role, User } from '../src/generated/prisma/client.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { RedisService } from '../src/queue/redis.service.js';
-import { APP_OPTIONS, setupApp } from '../src/setup-app.js';
+import { type Person, actors, depositLine as line, startApp, unique } from './people.js';
 
 const PDF = Buffer.from('%PDF-1.7 receipt');
-
-interface Person {
-  user: User;
-  token: string;
-}
 
 let app: NestExpressApplication;
 let prisma: PrismaService;
 let finance: Person;
 let second: Person;
 let admin: Person;
-let next = 1;
+let person: ReturnType<typeof actors>['person'];
+let investor: ReturnType<typeof actors>['investor'];
+let call: ReturnType<typeof actors>['call'];
 
 beforeAll(async () => {
-  const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  app = module.createNestApplication<NestExpressApplication>({ ...APP_OPTIONS, logger: false });
-  setupApp(app);
-  await app.init();
+  app = await startApp();
+  ({ person, investor, call } = actors(app));
   prisma = app.get(PrismaService);
   [finance, second, admin] = [
     await person('finance'),
@@ -54,60 +45,6 @@ afterAll(async () => {
   await rm(process.env.DOCUMENTS_DIR ?? '', { recursive: true, force: true });
 });
 
-async function person(role: Role): Promise<Person> {
-  const n = next++;
-  const user = await prisma.user.create({
-    data: {
-      role,
-      status: 'active',
-      email: `fund${n}@example.com`,
-      passwordHash: 'unused',
-      ...(role === 'investor'
-        ? { phone: `+233208${String(n).padStart(6, '0')}`, name: `Investor ${n}` }
-        : { name: `Staff ${n}` }),
-    },
-  });
-  const tokens = await prisma.$transaction((db) => app.get(SessionService).create(db, user));
-  return { user, token: tokens.accessToken };
-}
-
-/** Approved, with a deposit reference. */
-async function investor(): Promise<Person & { reference: string }> {
-  const who = await person('investor');
-  const reference = `ALM-9${String(next).padStart(5, '0')}`;
-  await prisma.investorProfile.create({
-    data: { userId: who.user.id, fullName: who.user.name, depositReference: reference },
-  });
-  await prisma.kycCheck.create({
-    data: {
-      userId: who.user.id,
-      provider: 'test',
-      ghanaCardNo: 'unused',
-      ghanaCardHash: `unused${next}`,
-      consentedAt: new Date(),
-      result: 'passed',
-      status: 'approved',
-      reviewedBy: admin.user.id,
-    },
-  });
-  return { ...who, reference };
-}
-
-async function call<T = ApiError>(
-  who: Person,
-  method: 'get' | 'post' | 'patch',
-  url: string,
-  body?: object,
-  status = 200,
-): Promise<T> {
-  const response = await request(app.getHttpServer())
-    [method](`/v1/${url}`)
-    .set('Authorization', `Bearer ${who.token}`)
-    .send(body);
-  expect(response.status, `${url}: ${response.text}`).toBe(status);
-  return response.body as T;
-}
-
 async function sendFile<T>(who: Person, url: string, file: Buffer, status = 200) {
   const response = await request(app.getHttpServer())
     .post(`/v1/${url}`)
@@ -118,15 +55,6 @@ async function sendFile<T>(who: Person, url: string, file: Buffer, status = 200)
   return response.body as T & ApiError;
 }
 
-const line = (investorId: string | null, change: object = {}) => ({
-  investorId,
-  amountPesewas: 2_000_000,
-  paidOn: today(),
-  payerName: 'Ama Mensah',
-  bankReference: `GCB-${next++}`,
-  receiptId: null,
-  ...change,
-});
 const record = async (investorId: string | null, change: object = {}, who = finance) =>
   (await call<{ id: string }>(who, 'post', 'admin/deposits', line(investorId, change), 201)).id;
 const confirm = (id: string, who = second, status = 204) =>
@@ -158,7 +86,7 @@ describe('a deposit', () => {
     await confirm(id);
     const after = await funding(who);
     expect(after).toMatchObject({ balancePesewas: 2_000_000, arrivingPesewas: 0 });
-    expect(after.history.map(({ balancePesewas }) => balancePesewas)).toEqual([2_000_000]);
+    expect(after.history.map(({ totalPesewas }) => totalPesewas)).toEqual([2_000_000]);
 
     const inbox = await call<NotificationList>(who, 'get', 'me/notifications');
     expect(inbox.items[0]).toMatchObject({
@@ -201,7 +129,7 @@ describe('a deposit', () => {
 
   it('cannot be recorded twice, unless the first one was rejected', async () => {
     const who = await investor();
-    const bankReference = `GCB SAME ${next++}`;
+    const bankReference = `GCB SAME ${unique()}`;
     const id = await record(who.user.id, { bankReference });
     const again = line(who.user.id, { bankReference: bankReference.toLowerCase() });
     const error = await call(second, 'post', 'admin/deposits', again, 409);
@@ -263,7 +191,7 @@ describe('an unmatched deposit', () => {
     for (const q of [
       local,
       local.slice(0, 10),
-      '020 8',
+      `${local.slice(0, 3)} ${local.slice(3, 9)}`,
       who.user.phone ?? '',
       who.user.name ?? '',
     ]) {
@@ -378,7 +306,7 @@ describe('the database', () => {
 
 describe('cycles, plans and the bank account', () => {
   const cycle = (change: object = {}) => ({
-    name: `Cycle ${next++}`,
+    name: `Cycle ${unique()}`,
     opensOn: today(),
     closesOn: '2099-12-31',
     targetPesewas: 630_000_000,

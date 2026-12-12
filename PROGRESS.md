@@ -3,7 +3,7 @@
 Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they are done and add the date. Spec: [SPEC.md](SPEC.md)
 
 **Last updated:** 2026-12-12
-**Current phase:** Phase 3, Cycles, plans and deposits (built and tested locally; needs the company bank account and the final terms). Phase 2 still needs a KYC provider and Phase 1 an SMS provider. Phase 0 hosting items are on hold while development stays local
+**Current phase:** Phase 4, Allocating to plans (built and tested locally; needs the final agreement text and the cancellation policy). Phase 3 needs the company bank account. Phase 2 still needs a KYC provider and Phase 1 an SMS provider. Phase 0 hosting items are on hold while development stays local
 
 ## Summary
 
@@ -13,7 +13,7 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 | 1. Accounts, roles and audit | In progress | 2026-12-12 | |
 | 2. Investor profile and KYC | In progress | 2026-12-12 | |
 | 3. Cycles, plans and deposits | In progress | 2026-12-12 | |
-| 4. Allocating to plans | Not started | | |
+| 4. Allocating to plans | In progress | 2026-12-12 | |
 | 5. Reports, notifications and support | Not started | | |
 | 6. Earnings and payouts | Blocked: return model | | |
 | 7. Hardening and app store launch | Not started | | |
@@ -76,14 +76,14 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 
 ## Phase 4: Allocating to plans
 
-- [ ] investments table
-- [ ] App: Plans screen
-- [ ] App: allocate balance to one or more plans
-- [ ] Agreement e-signature and PDF per investment
-- [ ] Allocation endpoint with all checks and ledger lock
-- [ ] App: Portfolio screen
-- [ ] Admin: investments, cancel and refund
-- [ ] Admin: dashboard
+- [x] 2026-12-12: investments and investment_cancellations tables. The database itself refuses a spend above the balance, an edit to an investment and a cancellation without a second person
+- [ ] App: Plans screen (the Discover tab). Built on 2026-12-12 and tried in a browser, not yet on a phone
+- [ ] App: allocate balance to one or more plans. Built on 2026-12-12 and tried in a browser, not yet on a phone
+- [ ] Agreement e-signature and PDF per investment. Built on 2026-12-12 with draft texts. The final agreement text comes from the legal adviser
+- [x] 2026-12-12: Allocation endpoint with all checks and ledger lock
+- [ ] App: Portfolio screen. Built on 2026-12-12 and tried in a browser, not yet on a phone
+- [ ] Admin: investments, cancel and refund. Built on 2026-12-12. Who may cancel, and until when, needs the board's policy
+- [x] 2026-12-12: Admin: dashboard
 
 ## Phase 5: Reports, notifications and support
 
@@ -150,3 +150,9 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 | 2026-12-12 | A confirmed deposit cannot be changed or removed. A wrong one needs a correcting ledger entry, and there is no screen for that yet. |
 | 2026-12-12 | One super admin can change the company bank account alone, and it shows in the audit log. Worth asking for a second person before real money comes in. |
 | 2026-12-12 | Investors see a deposit as Pending once it is recorded, and as Credited once it is confirmed. They never see rejected entries or the name of the payer. |
+| 2026-12-12 | One signature and one code cover everything chosen at once. Each investment still gets its own number and its own agreement PDF, which is also the receipt. |
+| 2026-12-12 | The limit of 10% of yearly income counts active investments signed in the last 12 months plus the crowdfunding elsewhere that the investor declared. Qualified investors are exempt from it. A retail investor needs a declared income of GHS 450,000 to invest GHS 45,000. |
+| 2026-12-12 | Operations or Finance asks for a cancellation, and another Finance person or a super admin approves it. The money goes back to the investor's balance, not to their bank. A cancelled investment no longer counts towards the cap, the income limit or the cycle target. |
+| 2026-12-12 | The spec's statuses `matured` and `refunded` are left for Phase 6. A refund is the ledger entry of a cancelled investment. |
+| 2026-12-12 | A plan that changes while someone is signing stops the signature, so nobody signs terms they did not see. A cycle's target cannot be set below what is already raised. |
+| 2026-12-12 | Investment numbers can have gaps, because a number is taken before the agreement is written. |

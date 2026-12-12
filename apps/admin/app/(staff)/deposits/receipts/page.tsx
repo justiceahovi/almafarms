@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { setReceiptAside } from '../actions';
 import styles from '../deposits.module.css';
-import { ReasonForm } from '../reason-form';
+import { ReasonForm } from '@/components/reason-form';
 import { Tabs } from '../tabs';
 
 export const metadata: Metadata = { title: 'Receipts' };

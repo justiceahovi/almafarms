@@ -39,6 +39,8 @@ const light = {
     warnFill: '#fffbeb',
     badText: '#dc2626',
     badFill: '#fef2f2',
+    infoText: '#3730a3',
+    infoFill: '#e0e7ff',
   },
 };
 
@@ -65,6 +67,8 @@ const dark: typeof light = {
     warnFill: '#2a200c',
     badText: '#f87171',
     badFill: '#2c1416',
+    infoText: '#a5b4fc',
+    infoFill: '#1c1d3a',
   },
 };
 

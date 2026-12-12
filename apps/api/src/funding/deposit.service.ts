@@ -21,12 +21,12 @@ import type { Document, Prisma, User } from '../generated/prisma/client.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { toDay } from './cycle.service.js';
+import { investorsMatching, nameOf, toInvestor } from './investor-summary.js';
 import { LedgerService } from './ledger.service.js';
 
 const PAGE = 50;
 const withPeople = { investor: { include: { profile: true } }, recorder: true } as const;
 type DepositWithPeople = Prisma.DepositGetPayload<{ include: typeof withPeople }>;
-type InvestorWithProfile = Prisma.UserGetPayload<{ include: { profile: true } }>;
 
 /** Receipts from investors that belong to no deposit and were not set aside. */
 export const waitingReceipts = {
@@ -35,15 +35,6 @@ export const waitingReceipts = {
   owner: { role: 'investor' },
   deposits: { none: { status: { not: 'rejected' } } },
 } satisfies Prisma.DocumentWhereInput;
-
-const nameOf = (staff: User): string => staff.name ?? staff.email;
-
-const toInvestor = (user: InvestorWithProfile): InvestorSummary => ({
-  id: user.id,
-  fullName: user.profile?.fullName ?? user.email,
-  phone: user.phone,
-  depositReference: user.profile?.depositReference ?? '',
-});
 
 /** The people who entered a deposit cannot also approve it. */
 const enteredBy = (deposit: { recordedBy: string; matchedBy: string | null }, staff: User) =>
@@ -275,20 +266,9 @@ export class DepositService {
     });
   }
 
-  /** By name, phone or deposit reference. Only people who may send money. */
   async searchInvestors(q: string): Promise<InvestorSummary[]> {
-    // Numbers are stored as +233 and then what follows the first 0, also when only part is typed.
-    const phone = q.replace(/[\s-]/g, '').replace(/^(\+?233|0)/, '');
     const users = await this.prisma.user.findMany({
-      where: {
-        role: 'investor',
-        profile: { depositReference: { not: null } },
-        OR: [
-          { profile: { fullName: { contains: q, mode: 'insensitive' } } },
-          { profile: { depositReference: { contains: q, mode: 'insensitive' } } },
-          ...(/^\d{3,}$/.test(phone) ? [{ phone: { contains: phone } }] : []),
-        ],
-      },
+      where: investorsMatching(q),
       orderBy: { name: 'asc' },
       take: 10,
       include: { profile: true },

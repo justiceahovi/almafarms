@@ -20,5 +20,6 @@ import { PlanService } from './plan.service.js';
     LedgerService,
     PlanService,
   ],
+  exports: [CycleService, LedgerService, PlanService],
 })
 export class FundingModule {}

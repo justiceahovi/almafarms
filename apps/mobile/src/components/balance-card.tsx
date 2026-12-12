@@ -48,7 +48,7 @@ export function BalanceCard({ funding, hidden, onHide }: BalanceCardProps) {
         accessibilityLabel={hidden ? 'Amount hidden' : undefined}
         style={[styles.amount, { color: colors.text }]}
       >
-        {show(funding.balancePesewas)}
+        {show(funding.balancePesewas + funding.investedPesewas)}
       </Text>
       {!hidden && (changePesewas > 0 || funding.arrivingPesewas > 0) && (
         <View style={styles.badges}>

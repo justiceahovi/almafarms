@@ -31,6 +31,11 @@ export class FundingService {
       // Read at one moment, so a deposit is never shown as both arriving and credited.
       this.prisma.$transaction(
         async (db) => ({
+          balance: await this.ledger.balance(db, id),
+          invested: await db.investment.aggregate({
+            where: { investorId: id, status: 'active' },
+            _sum: { amountPesewas: true },
+          }),
           history: await this.ledger.history(db, id),
           deposits: await db.deposit.findMany({
             where: { investorId: id, status: { in: ['recorded', 'confirmed'] } },
@@ -53,7 +58,8 @@ export class FundingService {
     return {
       depositReference,
       bankAccount: depositReference ? bankAccount : null,
-      balancePesewas: money.history.at(-1)?.balancePesewas ?? 0,
+      balancePesewas: money.balance,
+      investedPesewas: Number(money.invested._sum.amountPesewas ?? 0),
       arrivingPesewas: deposits
         .filter(({ status }) => status === 'recorded')
         .reduce((sum, { amountPesewas }) => sum + amountPesewas, 0),

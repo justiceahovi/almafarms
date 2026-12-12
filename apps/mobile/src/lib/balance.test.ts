@@ -3,8 +3,8 @@ import { balanceLine } from './balance';
 
 const now = Date.parse('2026-12-12T12:00:00Z');
 const history = [
-  { at: '2026-06-20T12:00:00Z', balancePesewas: 1_000 },
-  { at: '2026-12-02T12:00:00Z', balancePesewas: 4_000 },
+  { at: '2026-06-20T12:00:00Z', totalPesewas: 1_000 },
+  { at: '2026-12-02T12:00:00Z', totalPesewas: 4_000 },
 ];
 
 it('counts only what changed inside the range', () => {
@@ -25,6 +25,6 @@ it('draws a flat line without money, and copes with a phone clock that is behind
     { x: 0, y: 0 },
     { x: 1, y: 0 },
   ]);
-  const early = [{ at: '2026-12-12T12:00:05Z', balancePesewas: 100 }];
+  const early = [{ at: '2026-12-12T12:00:05Z', totalPesewas: 100 }];
   for (const { x } of balanceLine(early, '1M', now).points) expect(x).toBeLessThanOrEqual(1);
 });

@@ -9,7 +9,8 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 type Payload = Partial<
-  Record<'reason' | 'depositReference', string> & Record<'amountPesewas' | 'balancePesewas', number>
+  Record<'reason' | 'depositReference' | 'investment', string> &
+    Record<'amountPesewas' | 'balancePesewas' | 'count', number>
 >;
 
 const TEXT: Record<NotificationKind, (payload: Payload) => Pick<Notification, 'title' | 'body'>> = {
@@ -32,6 +33,14 @@ const TEXT: Record<NotificationKind, (payload: Payload) => Pick<Notification, 't
   receipt_not_used: ({ reason }) => ({
     title: 'We could not use your receipt',
     body: reason ?? '',
+  }),
+  investment_made: ({ count = 1, amountPesewas = 0, balancePesewas = 0 }) => ({
+    title: count === 1 ? 'Your investment is active' : `Your ${count} investments are active`,
+    body: `You invested ${formatGhs(amountPesewas)}. Your balance is ${formatGhs(balancePesewas)}.`,
+  }),
+  investment_cancelled: ({ investment = '', amountPesewas = 0, reason = '' }) => ({
+    title: `Investment ${investment} was cancelled`,
+    body: `${formatGhs(amountPesewas)} is back in your balance. Reason: ${reason}`,
   }),
 };
 

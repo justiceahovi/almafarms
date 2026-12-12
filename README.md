@@ -42,6 +42,8 @@ Identity checks are made up in development (`KYC_PROVIDER=test`) and need the wo
 
 To try a deposit: a super admin enters a made-up company account under "Bank account", a Finance person records the deposit, and the super admin confirms it. The investor needs an approved identity check first.
 
+To try investing: open a cycle under "Cycles", give an approved investor a confirmed deposit, then use Invest in the app. The signing code shows on the screen. Retail investors can invest up to 10% of the yearly income they declared.
+
 Checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:e2e` (needs `services:up`), `pnpm build`.
 
 To install the app itself on an Android phone connected by USB, which fingerprint unlock needs:

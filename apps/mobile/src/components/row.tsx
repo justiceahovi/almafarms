@@ -7,6 +7,8 @@ interface RowProps {
   title: string;
   detail?: string | undefined;
   icon?: IconName;
+  /** Colours the icon tile. */
+  tint?: 'good' | 'warn' | 'info' | undefined;
   /** Filled in green, with a tick. */
   done?: boolean;
   /** What the badge in `children` says, for people who cannot see it. */
@@ -17,8 +19,10 @@ interface RowProps {
 }
 
 /** One line of a list, with an icon tile. */
-export function Row({ title, detail, icon, done = false, status, onPress, children }: RowProps) {
+export function Row(props: RowProps) {
+  const { title, detail, icon, done = false, tint, status, onPress, children } = props;
   const { colors, extra } = useAppTheme();
+  const tone = done ? 'good' : tint;
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -28,8 +32,13 @@ export function Row({ title, detail, icon, done = false, status, onPress, childr
       style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
     >
       {icon && (
-        <View style={[styles.tile, { backgroundColor: done ? extra.goodFill : colors.background }]}>
-          <Icon name={done ? 'check' : icon} color={done ? extra.goodText : colors.text} />
+        <View
+          style={[
+            styles.tile,
+            { backgroundColor: tone ? extra[`${tone}Fill`] : colors.background },
+          ]}
+        >
+          <Icon name={done ? 'check' : icon} color={tone ? extra[`${tone}Text`] : colors.text} />
         </View>
       )}
       <View style={styles.text}>
