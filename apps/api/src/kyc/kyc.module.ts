@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { AccountsModule } from '../accounts.module.js';
 import { DocumentService } from '../documents/document.service.js';
 import { DocumentStore } from '../documents/document-store.js';
+import { FileController } from '../documents/file.controller.js';
+import { NotificationController } from '../notifications/notification.controller.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { KycProvider } from './kyc-provider.js';
 import { KycReviewService } from './kyc-review.service.js';
@@ -10,7 +12,13 @@ import { KycService } from './kyc.service.js';
 
 @Module({
   imports: [AccountsModule],
-  controllers: [InvestorController, KycWebhookController, KycReviewController],
+  controllers: [
+    InvestorController,
+    KycWebhookController,
+    KycReviewController,
+    NotificationController,
+    FileController,
+  ],
   providers: [
     DocumentService,
     DocumentStore,

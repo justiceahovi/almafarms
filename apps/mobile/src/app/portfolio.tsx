@@ -2,26 +2,18 @@ import { InvestmentRows } from '@/components/investment-rows';
 import { LoadState } from '@/components/load-state';
 import { Body, Button, Card, Heading, Notice, Screen, Title } from '@/components/ui';
 import { byCycle, heldPlans, totalInvested } from '@/lib/invest';
-import { session } from '@/lib/session';
+import { openFile } from '@/lib/open-file';
 import { useHiddenBalance } from '@/lib/use-hidden-balance';
 import { useLoad } from '@/lib/use-load';
 import { useSubmit } from '@/lib/use-submit';
 import { type Investing, formatGhs } from '@almafarms/shared';
 import { useRouter } from 'expo-router';
-import { Linking } from 'react-native';
 
 export default function PortfolioScreen() {
   const router = useRouter();
   const { data, error: loadError, reload } = useLoad<Investing>('me/investing');
   const { error, submit } = useSubmit();
   const [hidden] = useHiddenBalance();
-
-  // The phone's browser shows the PDF, and can save or share it.
-  const openAgreement = (id: string) =>
-    submit(async () => {
-      const { link } = await session.request<{ link: string }>(`me/investments/${id}/agreement`);
-      await Linking.openURL(session.url(`agreements/${link}`));
-    });
 
   if (!data) {
     return (
@@ -48,7 +40,7 @@ export default function PortfolioScreen() {
           <InvestmentRows
             investments={items}
             hidden={hidden}
-            onPress={({ id }) => void openAgreement(id)}
+            onPress={({ id }) => void submit(() => openFile(`me/investments/${id}/agreement`))}
           />
         </Card>
       ))}

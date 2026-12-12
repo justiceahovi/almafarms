@@ -1,12 +1,11 @@
 import { type InvestmentDetail, formatGhs, investmentNumber } from '@almafarms/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { Fragment } from 'react';
 import { Fact, Facts } from '@/components/facts';
 import { FileLink } from '@/components/file-link';
 import { ReasonForm } from '@/components/reason-form';
-import { ApiFailure, api, currentStaff } from '@/lib/api';
+import { apiOrNotFound, currentStaff } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { askToCancel } from '../actions';
 import { statusOf } from '../labels';
@@ -14,21 +13,16 @@ import { DecisionForm } from './decision-form';
 
 export const metadata: Metadata = { title: 'Investment' };
 
-async function load(id: string): Promise<InvestmentDetail> {
-  try {
-    return await api<InvestmentDetail>(`admin/investments/${encodeURIComponent(id)}`);
-  } catch (error) {
-    if (error instanceof ApiFailure && [400, 404].includes(error.status)) notFound();
-    throw error;
-  }
-}
-
 export default async function InvestmentDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const [staff, investment] = await Promise.all([currentStaff(), load((await params).id)]);
+  const { id } = await params;
+  const [staff, investment] = await Promise.all([
+    currentStaff(),
+    apiOrNotFound<InvestmentDetail>(`admin/investments/${encodeURIComponent(id)}`),
+  ]);
   const { investor, cancellations } = investment;
   const status = statusOf(investment);
   const open = cancellations.find((item) => item.status === 'requested');

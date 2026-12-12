@@ -8,10 +8,9 @@ import {
 } from '@almafarms/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { Fact, Facts } from '@/components/facts';
 import { FileLink } from '@/components/file-link';
-import { ApiFailure, api } from '@/lib/api';
+import { apiOrNotFound } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
 import { RESULT, STATUS } from '../labels';
 import styles from './case.module.css';
@@ -25,17 +24,9 @@ const CHECK_LABELS: Record<string, string> = {
   liveness: 'Selfie is of a live person',
 };
 
-async function load(id: string): Promise<KycCase> {
-  try {
-    return await api<KycCase>(`admin/kyc/${encodeURIComponent(id)}`);
-  } catch (error) {
-    if (error instanceof ApiFailure && [400, 404].includes(error.status)) notFound();
-    throw error;
-  }
-}
-
 export default async function KycCasePage({ params }: { params: Promise<{ id: string }> }) {
-  const kyc = await load((await params).id);
+  const { id } = await params;
+  const kyc = await apiOrNotFound<KycCase>(`admin/kyc/${encodeURIComponent(id)}`);
   const { profile } = kyc;
   const open = kyc.latest && (kyc.status === 'pending' || kyc.status === 'approved');
   return (

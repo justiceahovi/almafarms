@@ -1,0 +1,10 @@
+.form {
+  max-width: 48rem;
+}
+
+/* As it was typed, with its line breaks. */
+.body {
+  max-width: 48rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

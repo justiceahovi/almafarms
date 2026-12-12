@@ -1,4 +1,5 @@
 import { Sentry } from '@/lib/sentry';
+import { usePushMessages } from '@/lib/push';
 import { session, useSession } from '@/lib/session';
 import { useAppTheme } from '@/lib/theme';
 import {
@@ -50,6 +51,7 @@ function RootLayout() {
   const ready = (fontsLoaded || fontsError !== null) && start !== null;
 
   useLockWhenAway();
+  usePushMessages(ready && status === 'open');
   useEffect(() => void session.load(), []);
   useEffect(() => {
     if (ready) SplashScreen.hide();
@@ -77,6 +79,11 @@ function RootLayout() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="plan/[id]" />
           <Stack.Screen name="portfolio" />
+          <Stack.Screen name="report/[id]" />
+          <Stack.Screen name="reports" />
+          <Stack.Screen name="support/index" />
+          <Stack.Screen name="support/[id]" />
+          <Stack.Screen name="support/new" />
           <Stack.Screen name="verify/index" />
           <Stack.Screen name="verify/details" />
           <Stack.Screen name="verify/income" />

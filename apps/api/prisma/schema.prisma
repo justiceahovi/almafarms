@@ -66,6 +66,11 @@ model User {
   cancellationsRequested InvestmentCancellation[] @relation("cancellationRequester")
   cancellationsDecided   InvestmentCancellation[] @relation("cancellationDecider")
 
+  reportsWritten   Report[]         @relation("reportAuthor")
+  reportsPublished Report[]         @relation("reportPublisher")
+  tickets          SupportTicket[]
+  supportMessages  SupportMessage[]
+
   @@index([role, status])
   @@map("users")
 }
@@ -82,6 +87,7 @@ model Session {
 
   user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
   refreshTokens RefreshToken[]
+  pushDevice    PushDevice?
 
   @@index([userId])
   @@map("sessions")
@@ -265,6 +271,7 @@ enum DocumentKind {
   qualified_proof
   deposit_receipt
   investment_agreement
+  report_pdf
 }
 
 /// The file itself is encrypted in document storage, under storage_key.
@@ -287,24 +294,49 @@ model Document {
   kycChecks KycCheck[]
   deposits  Deposit[]
   agreement Investment?
+  report    Report?
 
   @@index([ownerId, kind, id])
   @@map("documents")
 }
 
-/// Shown in the app.
+/// Shown in the app, and sent to the phone and by email by the worker.
 model Notification {
   id        String    @id @default(uuid(7)) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
   kind      String
   payload   Json      @default("{}")
+  /// The report or support question it is about.
+  subjectId String?   @map("subject_id") @db.Uuid
+  /// For reminders: the same one is never sent twice.
+  onceKey   String?   @map("once_key")
   readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  /// Null while it still has to go out this way. Also set when there was nothing to send.
+  pushedAt  DateTime? @map("pushed_at") @db.Timestamptz(3)
+  emailedAt DateTime? @map("emailed_at") @db.Timestamptz(3)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, onceKey])
   @@index([userId, id])
+  @@index([subjectId])
   @@map("notifications")
+}
+
+/// Where to reach a phone. It stops counting when its session ends.
+model PushDevice {
+  sessionId String    @id @map("session_id") @db.Uuid
+  token     String    @unique
+  /// The last message sent, until the push service says whether the phone still accepts them.
+  ticketId  String?   @map("ticket_id")
+  ticketAt  DateTime? @map("ticket_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([ticketAt])
+  @@map("push_devices")
 }
 
 enum CycleStatus {
@@ -327,6 +359,7 @@ model Cycle {
   updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   investments Investment[]
+  reports     Report[]
 
   @@map("cycles")
 }
@@ -502,4 +535,87 @@ model InvestmentCancellation {
   @@index([investmentId, id])
   @@index([status, id])
   @@map("investment_cancellations")
+}
+
+enum ReportStatus {
+  draft
+  published
+  /// Taken back after publishing. Investors no longer see it.
+  withdrawn
+}
+
+/// News about the farm in one cycle. Fixed once published, so a correction is a new report.
+model Report {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  cycleId        String       @map("cycle_id") @db.Uuid
+  title          String
+  body           String
+  pdfDocumentId  String?      @unique @map("pdf_document_id") @db.Uuid
+  status         ReportStatus @default(draft)
+  /// Goes up with each edit, so nobody publishes a text they have not seen.
+  revision       Int          @default(1)
+  createdBy      String       @map("created_by") @db.Uuid
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  publishedBy    String?      @map("published_by") @db.Uuid
+  publishedAt    DateTime?    @map("published_at") @db.Timestamptz(3)
+  withdrawReason String?      @map("withdraw_reason")
+  withdrawnAt    DateTime?    @map("withdrawn_at") @db.Timestamptz(3)
+
+  cycle     Cycle     @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  pdf       Document? @relation(fields: [pdfDocumentId], references: [id], onDelete: Restrict)
+  author    User      @relation("reportAuthor", fields: [createdBy], references: [id], onDelete: Restrict)
+  publisher User?     @relation("reportPublisher", fields: [publishedBy], references: [id], onDelete: Restrict)
+
+  @@index([status, publishedAt])
+  @@map("reports")
+}
+
+enum TicketKind {
+  question
+  complaint
+}
+
+enum TicketStatus {
+  /// Waits for our team.
+  open
+  /// Our team wrote last.
+  answered
+  closed
+}
+
+/// One question or complaint with everything said about it.
+model SupportTicket {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  /// Shown as SUP-00001.
+  number    Int          @unique @default(autoincrement())
+  userId    String       @map("user_id") @db.Uuid
+  kind      TicketKind
+  subject   String
+  status    TicketStatus @default(open)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Since when it has had this status.
+  statusAt  DateTime     @default(now()) @map("status_at") @db.Timestamptz(3)
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  messages SupportMessage[]
+
+  @@index([userId, id])
+  @@index([status, statusAt])
+  @@map("support_tickets")
+}
+
+/// Append-only.
+model SupportMessage {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  ticketId  String   @map("ticket_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  fromStaff Boolean  @map("from_staff")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  author User          @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, id])
+  @@map("support_messages")
 }

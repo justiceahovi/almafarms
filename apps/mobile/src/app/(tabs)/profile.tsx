@@ -56,6 +56,24 @@ export default function ProfileScreen() {
         )}
       </Card>
       <Card>
+        <Heading>Help</Heading>
+        <Row
+          title="Questions and complaints"
+          detail="Write to us and read our answers"
+          icon="help"
+          onPress={() => {
+            router.push('/support');
+          }}
+        />
+        <Row
+          title="Farm reports"
+          icon="file"
+          onPress={() => {
+            router.push('/reports');
+          }}
+        />
+      </Card>
+      <Card>
         <Heading>Security</Heading>
         {canUseBiometrics ? (
           <View style={styles.row}>

@@ -11,6 +11,8 @@ import { HealthModule } from './health/health.module.js';
 import { KycModule } from './kyc/kyc.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { QueueModule } from './queue/queue.module.js';
+import { ReportModule } from './reports/report.module.js';
+import { SupportModule } from './support/support.module.js';
 
 @Module({
   imports: [
@@ -22,6 +24,8 @@ import { QueueModule } from './queue/queue.module.js';
     KycModule,
     FundingModule,
     InvestingModule,
+    ReportModule,
+    SupportModule,
     HealthModule,
   ],
   providers: [

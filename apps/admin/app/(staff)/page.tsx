@@ -33,6 +33,12 @@ const WAITING: {
     href: '/investments?status=cancelling',
     roles: ['ops', 'finance', 'super_admin'],
   },
+  {
+    key: 'tickets',
+    label: 'Questions and complaints to answer',
+    href: '/support',
+    roles: ['ops'],
+  },
 ];
 
 const people = (count: number) => `${count} ${count === 1 ? 'investor' : 'investors'}`;

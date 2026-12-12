@@ -1,7 +1,7 @@
 import 'server-only';
 import type { Account, ApiError } from '@almafarms/shared';
 import { cookies, headers } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { callApi } from './call-api';
 import { ACCESS_COOKIE } from './session';
@@ -39,6 +39,16 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     message: detail?.code && detail.message ? detail.message : 'Something went wrong. Try again.',
     ...(detail?.fields && { fields: detail.fields }),
   });
+}
+
+/** For a page about one thing. Shows "not found" for an id that is wrong or made up. */
+export async function apiOrNotFound<T>(path: string): Promise<T> {
+  try {
+    return await api<T>(path);
+  } catch (error) {
+    if (error instanceof ApiFailure && [400, 404].includes(error.status)) notFound();
+    throw error;
+  }
 }
 
 /** The signed-in staff member. Asks the API once per page. */

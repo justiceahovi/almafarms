@@ -2,7 +2,6 @@ import {
   type KycCase,
   type KycOverview,
   type KycQueuePage,
-  type NotificationList,
   contactDetailsSchema,
   documentKindSchema,
   incomeDetailsSchema,
@@ -35,7 +34,6 @@ import { unauthorized } from '../common/errors.js';
 import { RateLimitService } from '../common/rate-limit.service.js';
 import { ZodPipe } from '../common/zod-pipe.js';
 import { DocumentService } from '../documents/document.service.js';
-import { NotificationService } from '../notifications/notification.service.js';
 import { KycReviewService } from './kyc-review.service.js';
 import { KYC_SIGNATURE_HEADER, KycProvider } from './kyc-provider.js';
 import { KycService } from './kyc.service.js';
@@ -46,7 +44,6 @@ export class InvestorController {
   constructor(
     private readonly kyc: KycService,
     private readonly documents: DocumentService,
-    private readonly notifications: NotificationService,
     private readonly limits: RateLimitService,
   ) {}
 
@@ -102,18 +99,6 @@ export class InvestorController {
     @Body(new ZodPipe(submitKycSchema)) body: z.output<typeof submitKycSchema>,
   ): Promise<KycOverview> {
     return this.kyc.submit(user, body);
-  }
-
-  @Get('notifications')
-  listNotifications(@CurrentSession() { user }: SignedIn): Promise<NotificationList> {
-    return this.notifications.list(user.id);
-  }
-
-  @NotAudited('Only marks the person’s own messages as seen')
-  @HttpCode(204)
-  @Post('notifications/read')
-  markRead(@CurrentSession() { user }: SignedIn): Promise<void> {
-    return this.notifications.markRead(user.id);
   }
 }
 

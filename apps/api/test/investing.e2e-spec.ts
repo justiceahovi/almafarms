@@ -327,13 +327,13 @@ describe('the agreement', () => {
     const [investment] = (await invest(who, { Starter: 1 })).investments;
     const url = `me/investments/${investment?.id ?? ''}/agreement`;
     const { link } = await call<{ link: string }>(who, 'get', url);
-    const file = await request(app.getHttpServer()).get(`/v1/agreements/${link}`);
+    const file = await request(app.getHttpServer()).get(`/v1/files/${link}`);
     expect(file.status).toBe(200);
     expect(file.headers['content-type']).toBe('application/pdf');
     expect((file.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
 
     await call(await investor(), 'get', url, undefined, 404);
-    await request(app.getHttpServer()).get(`/v1/agreements/${link}x`).expect(404);
+    await request(app.getHttpServer()).get(`/v1/files/${link}x`).expect(404);
 
     const { agreement } = await call<InvestmentDetail>(
       ops,
@@ -341,7 +341,7 @@ describe('the agreement', () => {
       `admin/investments/${investment?.id ?? ''}`,
     );
     // A link for staff needs the person it was made for.
-    await request(app.getHttpServer()).get(`/v1/agreements/${agreement.link}`).expect(404);
+    await request(app.getHttpServer()).get(`/v1/files/${agreement.link}`).expect(404);
     await request(app.getHttpServer())
       .get(`/v1/documents/${agreement.link}`)
       .set('Authorization', `Bearer ${ops.token}`)

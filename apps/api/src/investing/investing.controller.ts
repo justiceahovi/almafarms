@@ -12,25 +12,12 @@ import {
   refuseSchema,
   verifyCodeSchema,
 } from '@almafarms/shared';
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  Query,
-  Res,
-  StreamableFile,
-} from '@nestjs/common';
-import type { Response } from 'express';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import type { z } from 'zod';
 import { NotAudited } from '../audit/audit.interceptor.js';
-import { CurrentSession, Public, Roles } from '../auth/access.js';
+import { CurrentSession, Roles } from '../auth/access.js';
 import type { SignedIn } from '../auth/session.service.js';
 import { ZodPipe } from '../common/zod-pipe.js';
-import { DocumentService } from '../documents/document.service.js';
 import { DashboardService } from './dashboard.service.js';
 import { InvestingService } from './investing.service.js';
 import { InvestmentService } from './investment.service.js';
@@ -74,27 +61,6 @@ export class InvestingController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<{ link: string }> {
     return this.investing.agreementLink(user, id);
-  }
-}
-
-@Controller('agreements')
-export class AgreementController {
-  constructor(private readonly documents: DocumentService) {}
-
-  /** The link is the permission. Only the owner can get one, and it works for a few minutes. */
-  @Public()
-  @Get(':link')
-  async open(
-    @Param('link') link: string,
-    @Res({ passthrough: true }) response: Response,
-  ): Promise<StreamableFile> {
-    const { content, document } = await this.documents.openOwn(link);
-    response.set('Cache-Control', 'private, no-store');
-    return new StreamableFile(content, {
-      type: document.contentType,
-      length: content.length,
-      disposition: 'inline; filename="almafarms-agreement.pdf"',
-    });
   }
 }
 

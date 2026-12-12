@@ -11,6 +11,8 @@ const ITEMS: { href: string; label: string; roles?: Role[] }[] = [
   { href: '/kyc', label: 'Identity checks', roles: ['ops'] },
   { href: '/deposits', label: 'Deposits', roles: ['finance', 'super_admin'] },
   { href: '/investments', label: 'Investments' },
+  { href: '/reports', label: 'Reports', roles: ['ops'] },
+  { href: '/support', label: 'Support', roles: ['ops'] },
   { href: '/cycles', label: 'Cycles', roles: ['super_admin'] },
   { href: '/plans', label: 'Plans', roles: ['super_admin'] },
   { href: '/bank-account', label: 'Bank account', roles: ['super_admin'] },

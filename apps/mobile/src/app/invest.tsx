@@ -3,7 +3,7 @@ import { PlanRow } from '@/components/plan-row';
 import { SignOrder } from '@/components/sign-order';
 import { Stepper } from '@/components/stepper';
 import { Body, Button, Card, Heading, Notice, Screen, Title } from '@/components/ui';
-import { type Counts, orderTotal, personalRoom } from '@/lib/invest';
+import { type Counts, orderTotal } from '@/lib/invest';
 import { session } from '@/lib/session';
 import { useLoad } from '@/lib/use-load';
 import { useSubmit } from '@/lib/use-submit';
@@ -13,6 +13,7 @@ import {
   type PlanTerms,
   formatGhs,
   limitProblem,
+  personalRoom,
 } from '@almafarms/shared';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';

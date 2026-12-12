@@ -71,13 +71,13 @@ export class AuditService {
     };
   }
 
-  /** What the people, cycles and plans in these entries are called today. */
+  /** What the people, cycles, plans and reports in these entries are called today. */
   private async namesOf(
     rows: { entity: string; entityId: string | null }[],
   ): Promise<Map<string, string>> {
     const ids = (entity: string) =>
       rows.flatMap((row) => (row.entity === entity && row.entityId ? [row.entityId] : []));
-    const [people, cycles, plans] = await Promise.all([
+    const [people, cycles, plans, reports] = await Promise.all([
       this.prisma.user.findMany({
         where: { id: { in: ids('user') } },
         select: { id: true, name: true, email: true },
@@ -88,10 +88,15 @@ export class AuditService {
         orderBy: { version: 'asc' },
         select: { planId: true, name: true },
       }),
+      this.prisma.report.findMany({
+        where: { id: { in: ids('report') } },
+        select: { id: true, title: true },
+      }),
     ]);
     return new Map([
       ...people.map(({ id, name, email }) => [id, name ?? email] as const),
       ...cycles.map(({ id, name }) => [id, name] as const),
+      ...reports.map(({ id, title }) => [id, title] as const),
       // The newest version comes last and wins.
       ...plans.map(({ planId, name }) => [planId, name] as const),
     ]);

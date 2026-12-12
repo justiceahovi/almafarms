@@ -1,61 +1,55 @@
-import {
-  type Notification,
-  type NotificationKind,
-  type NotificationList,
-  formatGhs,
-} from '@almafarms/shared';
+import type { NotificationKind, NotificationList } from '@almafarms/shared';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { EMAILED, type Payload, textOf } from './notification-text.js';
 
-type Payload = Partial<
-  Record<'reason' | 'depositReference' | 'investment', string> &
-    Record<'amountPesewas' | 'balancePesewas' | 'count', number>
->;
+/** Rows in one INSERT, well below what Postgres accepts. */
+const CHUNK = 2_000;
 
-const TEXT: Record<NotificationKind, (payload: Payload) => Pick<Notification, 'title' | 'body'>> = {
-  kyc_approved: ({ depositReference }) => ({
-    title: 'Your identity is verified',
-    body: `Your deposit reference is ${depositReference ?? ''}. Quote it on every bank transfer.`,
-  }),
-  kyc_rejected: ({ reason }) => ({
-    title: 'We could not verify your identity',
-    body: reason ?? '',
-  }),
-  kyc_more_info: ({ reason }) => ({
-    title: 'We need something more from you',
-    body: reason ?? '',
-  }),
-  deposit_credited: ({ amountPesewas = 0, balancePesewas = 0 }) => ({
-    title: 'Deposit credited',
-    body: `${formatGhs(amountPesewas)} was added. Your balance is ${formatGhs(balancePesewas)}.`,
-  }),
-  receipt_not_used: ({ reason }) => ({
-    title: 'We could not use your receipt',
-    body: reason ?? '',
-  }),
-  investment_made: ({ count = 1, amountPesewas = 0, balancePesewas = 0 }) => ({
-    title: count === 1 ? 'Your investment is active' : `Your ${count} investments are active`,
-    body: `You invested ${formatGhs(amountPesewas)}. Your balance is ${formatGhs(balancePesewas)}.`,
-  }),
-  investment_cancelled: ({ investment = '', amountPesewas = 0, reason = '' }) => ({
-    title: `Investment ${investment} was cancelled`,
-    body: `${formatGhs(amountPesewas)} is back in your balance. Reason: ${reason}`,
-  }),
-};
+interface About {
+  subjectId?: string;
+  onceKey?: string;
+}
 
+/** Writes messages. The worker sends them on to phones and by email. */
 @Injectable()
 export class NotificationService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Pass the transaction that makes the change. */
-  async add(
+  add(
     db: Prisma.TransactionClient,
     userId: string,
     kind: NotificationKind,
     payload: Payload,
+    about?: About,
   ): Promise<void> {
-    await db.notification.create({ data: { userId, kind, payload } });
+    return this.addAll(db, [userId], kind, payload, about);
+  }
+
+  /** The same message to many people. With a `onceKey`, only to those who never got it. */
+  async addAll(
+    db: Prisma.TransactionClient,
+    userIds: string[],
+    kind: NotificationKind,
+    payload: Payload,
+    about: About = {},
+  ): Promise<void> {
+    const emailedAt = EMAILED.has(kind) ? null : new Date();
+    for (let start = 0; start < userIds.length; start += CHUNK) {
+      await db.notification.createMany({
+        data: userIds
+          .slice(start, start + CHUNK)
+          .map((userId) => ({ userId, kind, payload, emailedAt, ...about })),
+        skipDuplicates: about.onceKey !== undefined,
+      });
+    }
+  }
+
+  /** For something taken back. Also stops messages that were not sent yet. */
+  async removeAbout(db: Prisma.TransactionClient, subjectId: string): Promise<void> {
+    await db.notification.deleteMany({ where: { subjectId } });
   }
 
   async list(userId: string): Promise<NotificationList> {
@@ -69,11 +63,13 @@ export class NotificationService {
     ]);
     return {
       items: rows.map((row) => {
-        const kind = row.kind as NotificationKind;
+        const { title, body } = textOf(row.kind, row.payload);
         return {
           id: row.id,
-          kind,
-          ...TEXT[kind](row.payload as Payload),
+          kind: row.kind as NotificationKind,
+          subjectId: row.subjectId,
+          title,
+          body,
           createdAt: row.createdAt.toISOString(),
           read: row.readAt !== null,
         };
@@ -86,6 +82,18 @@ export class NotificationService {
     await this.prisma.notification.updateMany({
       where: { userId, readAt: null },
       data: { readAt: new Date() },
+    });
+  }
+
+  /** A phone belongs to whoever signed in on it last, until that session ends. */
+  async registerPhone(sessionId: string, token: string): Promise<void> {
+    await this.prisma.$transaction(async (db) => {
+      await db.pushDevice.deleteMany({ where: { token, sessionId: { not: sessionId } } });
+      await db.pushDevice.upsert({
+        where: { sessionId },
+        create: { sessionId, token },
+        update: { token },
+      });
     });
   }
 }

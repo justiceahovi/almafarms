@@ -5,7 +5,7 @@ import type {
   OfferedPlan,
   PlanTerms,
 } from '@almafarms/shared';
-import { limitProblem } from '@almafarms/shared';
+import { limitProblem, personalRoom } from '@almafarms/shared';
 
 /** How many of each plan, by its id. */
 export type Counts = Record<string, number>;
@@ -16,10 +16,6 @@ export const orderTotal = (plans: OfferedPlan[], counts: Counts): number =>
 /** What is sent: each plan in the version that was on the screen. */
 export const orderItems = (plans: PlanTerms[], counts: Counts) =>
   plans.map(({ id, version }) => ({ planId: id, version, count: counts[id] ?? 0 }));
-
-/** How much this person may still invest in the cycle, whatever their balance is. */
-export const personalRoom = ({ cap, income }: InvestmentLimits): number =>
-  Math.min(cap.leftPesewas, income?.leftPesewas ?? Infinity);
 
 /** One line about what this person can do with a plan now. */
 export function planFit(limits: InvestmentLimits | null, amountPesewas: number): string | null {

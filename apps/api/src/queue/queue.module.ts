@@ -2,7 +2,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
-import { KYC_QUEUE, SYSTEM_QUEUE } from './queue.constants.js';
+import { KYC_QUEUE, MESSAGE_QUEUE, SYSTEM_QUEUE } from './queue.constants.js';
 import { RedisService } from './redis.service.js';
 
 @Global()
@@ -27,7 +27,7 @@ import { RedisService } from './redis.service.js';
         };
       },
     }),
-    BullModule.registerQueue({ name: SYSTEM_QUEUE }, { name: KYC_QUEUE }),
+    BullModule.registerQueue({ name: SYSTEM_QUEUE }, { name: KYC_QUEUE }, { name: MESSAGE_QUEUE }),
   ],
   providers: [RedisService],
   exports: [RedisService, BullModule],

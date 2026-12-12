@@ -3,7 +3,7 @@
 Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they are done and add the date. Spec: [SPEC.md](SPEC.md)
 
 **Last updated:** 2026-12-12
-**Current phase:** Phase 4, Allocating to plans (built and tested locally; needs the final agreement text and the cancellation policy). Phase 3 needs the company bank account. Phase 2 still needs a KYC provider and Phase 1 an SMS provider. Phase 0 hosting items are on hold while development stays local
+**Current phase:** Phase 5, Reports, notifications and support (built and tested locally; messages on real phones need Expo and Firebase accounts, email needs a provider). Phase 4 needs the final agreement text and the cancellation policy. Phase 3 needs the company bank account. Phase 2 still needs a KYC provider and Phase 1 an SMS provider. Phase 0 hosting items are on hold while development stays local
 
 ## Summary
 
@@ -14,7 +14,7 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 | 2. Investor profile and KYC | In progress | 2026-12-12 | |
 | 3. Cycles, plans and deposits | In progress | 2026-12-12 | |
 | 4. Allocating to plans | In progress | 2026-12-12 | |
-| 5. Reports, notifications and support | Not started | | |
+| 5. Reports, notifications and support | In progress | 2026-12-12 | |
 | 6. Earnings and payouts | Blocked: return model | | |
 | 7. Hardening and app store launch | Not started | | |
 
@@ -87,12 +87,12 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 
 ## Phase 5: Reports, notifications and support
 
-- [ ] reports, notifications, support_tickets tables
-- [ ] Admin: publish reports
-- [ ] App: Reports screen and push
-- [ ] Notification centre, push and email
-- [ ] Reminder jobs
-- [ ] Support tickets end to end
+- [x] 2026-12-12: reports, support_tickets, support_messages and push_devices tables. The database itself refuses edits to a published report and to anything said in a support question
+- [x] 2026-12-12: Admin: publish reports, with text and an optional PDF, and withdraw them
+- [ ] App: Reports screen and push. Built on 2026-12-12 and the screen tried in a browser. Push was tested against a stand-in for Expo's service only. Real phones need Expo and Firebase accounts and a new build of the app
+- [ ] Notification centre, push and email. The list in the app works since 2026-12-12 and a tap opens what it is about. Email was tested against a stand-in mail server and needs a provider
+- [x] 2026-12-12: Reminder jobs: a balance that waits, and a cycle that closes soon (tested, seen in the app only)
+- [x] 2026-12-12: Support tickets end to end (tried in a browser)
 
 ## Phase 6: Earnings and payouts (blocked)
 
@@ -125,6 +125,8 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 - [ ] KYC provider contract (management)
 - [ ] Refund and cancellation policy (board)
 - [ ] SMS provider and sender name for Ghana (management)
+- [ ] Expo and Firebase accounts for messages on phones (management)
+- [ ] Email provider and sender address (management)
 - [ ] Terms of use and privacy notice text (legal). Accounts record which version was accepted, now `draft-1`
 
 ## Notes and changes
@@ -156,3 +158,8 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 | 2026-12-12 | The spec's statuses `matured` and `refunded` are left for Phase 6. A refund is the ledger entry of a cancelled investment. |
 | 2026-12-12 | A plan that changes while someone is signing stops the signature, so nobody signs terms they did not see. A cycle's target cannot be set below what is already raised. |
 | 2026-12-12 | Investment numbers can have gaps, because a number is taken before the agreement is written. |
+| 2026-12-12 | Operations writes and publishes reports, alone. Every active investor gets one, also before their identity is approved. A published report cannot be edited. Withdrawing takes it and its messages out of the app, but not a message that is already on a phone. |
+| 2026-12-12 | Messages on phones and by email never show amounts or reasons, because others can see a locked phone and email addresses are not checked. The details are in the app. Reports and reminders are not emailed. |
+| 2026-12-12 | Reminders go out once a day from 9:00 Ghana time, to approved investors who can still invest the smallest plan. Closing soon: at 7 days and at 1 day. Waiting balance: after 3 days, once for each change of the balance. |
+| 2026-12-12 | A message that cannot be sent is tried again for 24 hours. It stays in the app either way. |
+| 2026-12-12 | Only Operations sees and answers support questions. Investors see answers as from Almafarms, staff see who wrote them. Someone who writes back reopens the question. |

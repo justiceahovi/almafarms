@@ -1,10 +1,9 @@
 import { type DepositDetail, depositNumber, formatGhs } from '@almafarms/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { Fact, Facts } from '@/components/facts';
 import { FileLink } from '@/components/file-link';
-import { ApiFailure, api, currentStaff } from '@/lib/api';
+import { apiOrNotFound, currentStaff } from '@/lib/api';
 import { formatDateTime, formatDay } from '@/lib/format';
 import { rejectDeposit } from '../actions';
 import { STATUS } from '../labels';
@@ -14,17 +13,12 @@ import { MatchForm } from './match-form';
 
 export const metadata: Metadata = { title: 'Deposit' };
 
-async function load(id: string): Promise<DepositDetail> {
-  try {
-    return await api<DepositDetail>(`admin/deposits/${encodeURIComponent(id)}`);
-  } catch (error) {
-    if (error instanceof ApiFailure && [400, 404].includes(error.status)) notFound();
-    throw error;
-  }
-}
-
 export default async function DepositDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const [staff, deposit] = await Promise.all([currentStaff(), load((await params).id)]);
+  const { id } = await params;
+  const [staff, deposit] = await Promise.all([
+    currentStaff(),
+    apiOrNotFound<DepositDetail>(`admin/deposits/${encodeURIComponent(id)}`),
+  ]);
   const { investor, status, balancePesewas } = deposit;
   const waiting = status === 'recorded' || status === 'unmatched';
   return (

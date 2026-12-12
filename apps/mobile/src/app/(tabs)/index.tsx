@@ -3,6 +3,7 @@ import { BalanceCard } from '@/components/balance-card';
 import { Icon } from '@/components/icon';
 import { LoadState } from '@/components/load-state';
 import { PlanRow } from '@/components/plan-row';
+import { ReportRows } from '@/components/report-rows';
 import { Row } from '@/components/row';
 import { Body, Button, Card, Heading, Screen, Title } from '@/components/ui';
 import { formatDay } from '@/lib/input';
@@ -16,6 +17,7 @@ import {
   type Investing,
   type KycOverview,
   type NotificationList,
+  type Report,
   formatGhs,
 } from '@almafarms/shared';
 import { useRouter } from 'expo-router';
@@ -37,13 +39,16 @@ export default function HomeScreen() {
   const held = heldPlans(investing?.investments ?? []);
   const [hidden, setHidden] = useHiddenBalance();
   const inbox = useLoad<NotificationList>('me/notifications');
+  const reports = useLoad<Report[]>('me/reports');
   const unread = inbox.data?.unread ?? 0;
   const text = kyc && KYC_TEXT[kyc.status];
 
   return (
     <Screen
       tab
-      onRefresh={() => Promise.all([reload(), money.reload(), plans.reload(), inbox.reload()])}
+      onRefresh={() =>
+        Promise.all([reload(), money.reload(), plans.reload(), inbox.reload(), reports.reload()])
+      }
     >
       <View style={styles.top}>
         <View style={styles.fill}>
@@ -134,6 +139,12 @@ export default function HomeScreen() {
               }}
             />
           )}
+        </Card>
+      )}
+      {reports.data && reports.data.length > 0 && (
+        <Card>
+          <Heading>Latest farm report</Heading>
+          <ReportRows reports={reports.data.slice(0, 1)} />
         </Card>
       )}
     </Screen>

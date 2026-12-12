@@ -12,7 +12,7 @@ import { detectFileType } from './file-type.js';
 
 const LINK_SECONDS = 5 * 60;
 const LINK = 'document';
-const OWN_LINK = 'own-document';
+const OUTSIDE_LINK = 'own-document';
 const VIEWED: Partial<Record<Document['kind'], string>> = {
   deposit_receipt: 'deposit.receipt_viewed',
   investment_agreement: 'investment.agreement_viewed',
@@ -86,6 +86,14 @@ export class DocumentService {
     );
   }
 
+  async readPdf(body: AsyncIterable<Buffer>): Promise<Buffer> {
+    const content = await readLimited(body);
+    if (detectFileType(content) !== 'application/pdf') {
+      throw badRequest('unsupported_file', 'Use a PDF');
+    }
+    return content;
+  }
+
   /** Stores files, then runs the work that saves rows for them. Removes them if it fails. */
   async withFiles<T>(
     contents: Buffer[],
@@ -114,13 +122,13 @@ export class DocumentService {
     return this.sessions.sign({ doc: document.id, sub: viewer.id }, LINK, LINK_SECONDS);
   }
 
-  /** For the owner, to open in a browser where they are not signed in. */
-  ownLink(document: Document): Promise<string> {
-    return this.sessions.sign({ doc: document.id }, OWN_LINK, LINK_SECONDS);
+  /** For someone who may see it, to open in a browser where they are not signed in. */
+  outsideLink(document: Document): Promise<string> {
+    return this.sessions.sign({ doc: document.id }, OUTSIDE_LINK, LINK_SECONDS);
   }
 
-  async openOwn(link: string): Promise<{ document: Document; content: Buffer }> {
-    const claims = await this.sessions.verify(link, OWN_LINK);
+  async openOutside(link: string): Promise<{ document: Document; content: Buffer }> {
+    const claims = await this.sessions.verify(link, OUTSIDE_LINK);
     const document =
       typeof claims?.doc === 'string'
         ? await this.prisma.document.findUnique({ where: { id: claims.doc } })
@@ -137,17 +145,20 @@ export class DocumentService {
         : null;
     if (!document) throw notFound('This link has expired. Reload the page and try again.');
     const content = await this.store.read(document.storageKey);
-    await this.audit.record(this.prisma, {
-      action: VIEWED[document.kind] ?? 'kyc.document_viewed',
-      entity: 'user',
-      entityId: document.ownerId,
-      after: { kind: document.kind },
-    });
+    // Every investor may read a report, so which staff opened one is not worth keeping.
+    if (document.kind !== 'report_pdf') {
+      await this.audit.record(this.prisma, {
+        action: VIEWED[document.kind] ?? 'kyc.document_viewed',
+        entity: 'user',
+        entityId: document.ownerId,
+        after: { kind: document.kind },
+      });
+    }
     return { document, content };
   }
 
   /** A file left behind is encrypted and unreachable, so it is logged and not an error. */
-  private async discard(storageKey: string): Promise<void> {
+  async discard(storageKey: string): Promise<void> {
     await this.store.remove(storageKey).catch((error: unknown) => {
       this.logger.error(`Could not remove document file ${storageKey}`, error);
     });

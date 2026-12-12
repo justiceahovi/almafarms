@@ -43,6 +43,15 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...env, NODE_ENV: 'production' })).toThrow(/STAFF_TWO_FACTOR/);
   });
 
+  it('needs a mail server and a sender before it sends email', () => {
+    const env = { ...valid, EMAIL_PROVIDER: 'smtp', SMTP_URL: 'smtps://user:secret@mail.test' };
+    expect(() => validateEnv(env)).toThrow(/EMAIL_PROVIDER/);
+    expect(validateEnv({ ...env, EMAIL_FROM: 'Almafarms <hi@a.test>' }).EMAIL_PROVIDER).toBe(
+      'smtp',
+    );
+    expect(validateEnv({ ...valid, SMTP_URL: '', EMAIL_FROM: '' }).EMAIL_PROVIDER).toBe('none');
+  });
+
   it('refuses made-up identity results in production, and a provider without a secret', () => {
     const env = { ...valid, KYC_PROVIDER: 'test', KYC_WEBHOOK_SECRET: 'x'.repeat(32) };
     expect(validateEnv(env).KYC_PROVIDER).toBe('test');

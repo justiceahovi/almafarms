@@ -131,7 +131,7 @@ export function Field({ label, error, hint, prefix, secureTextEntry, ...input }:
           accessibilityHint={error ?? hint}
           placeholderTextColor={extra.muted}
           secureTextEntry={secureTextEntry && !shown}
-          style={[styles.input, { color: colors.text }]}
+          style={[styles.input, input.multiline && styles.multiline, { color: colors.text }]}
           {...input}
         />
         {secureTextEntry && (
@@ -335,6 +335,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 16,
   },
+  multiline: { minHeight: 132, paddingVertical: 14, lineHeight: 22, textAlignVertical: 'top' },
   prefix: { paddingLeft: 16, fontFamily: fonts.strong, fontSize: 16 },
   reveal: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16 },
   button: {

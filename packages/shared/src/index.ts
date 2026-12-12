@@ -4,4 +4,7 @@ export * from './health.js';
 export * from './investing.js';
 export * from './kyc.js';
 export * from './money.js';
+export * from './notifications.js';
 export * from './plans.js';
+export * from './reports.js';
+export * from './support.js';

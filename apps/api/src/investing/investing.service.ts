@@ -1,9 +1,7 @@
 import {
   type CodeSent,
-  type Cycle,
   type Investing,
   type Investment as InvestmentView,
-  type InvestmentLimits,
   type OfferedPlan,
   type Plan,
   type PlanTerms,
@@ -23,11 +21,11 @@ import { DocumentService } from '../documents/document.service.js';
 import { CycleService } from '../funding/cycle.service.js';
 import { LedgerService } from '../funding/ledger.service.js';
 import { PlanService } from '../funding/plan.service.js';
-import type { InvestorProfile, Prisma, User } from '../generated/prisma/client.js';
-import { latestCheck } from '../kyc/investor-state.js';
+import type { Prisma, User } from '../generated/prisma/client.js';
 import { NotificationService } from '../notifications/notification.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { agreementPdf } from './agreement.js';
+import { LimitService } from './limit.service.js';
 
 type Order = z.output<typeof orderSchema>;
 const pendingOrderSchema = orderSchema.extend({ userId: z.uuid() });
@@ -62,6 +60,7 @@ export class InvestingService {
     private readonly ledger: LedgerService,
     private readonly cycles: CycleService,
     private readonly plans: PlanService,
+    private readonly limits: LimitService,
     private readonly codes: CodeService,
     private readonly documents: DocumentService,
     private readonly notifications: NotificationService,
@@ -71,7 +70,7 @@ export class InvestingService {
   async overview(user: User): Promise<Investing> {
     return this.prisma.$transaction(
       async (db) => {
-        const profile = await this.approvedProfile(db, user.id);
+        const profile = await this.limits.approvedProfile(db, user.id);
         const cycle = await this.cycles.current(db);
         const rows = await db.investment.findMany({
           where: { investorId: user.id },
@@ -88,7 +87,7 @@ export class InvestingService {
             raisedPesewas: await this.cycles.raised(db, cycle.id),
           },
           plans: (await this.plans.list(db)).filter(({ active }) => active).map(toOffer),
-          limits: profile && cycle && (await this.limits(db, profile, cycle)),
+          limits: profile && cycle && (await this.limits.of(db, profile, cycle)),
           investments: rows.map(toInvestment),
         };
       },
@@ -214,12 +213,12 @@ export class InvestingService {
       include: { agreement: true },
     });
     if (!investment) throw notFound('No such investment');
-    return { link: await this.documents.ownLink(investment.agreement) };
+    return { link: await this.documents.outsideLink(investment.agreement) };
   }
 
   /** Every rule for investing. Refuses with a message the investor can act on. */
   private async check(db: Prisma.TransactionClient, user: User, order: Order) {
-    const profile = await this.approvedProfile(db, user.id);
+    const profile = await this.limits.approvedProfile(db, user.id);
     if (!profile) throw conflict('not_verified', 'Verify your identity before you invest');
     if (!sameName(order.signedName, profile.fullName ?? '')) {
       const message = `Type your name as we know it: ${profile.fullName ?? ''}`;
@@ -244,58 +243,9 @@ export class InvestingService {
       (sum, { plan, count }) => sum + plan.amountPesewas * count,
       0,
     );
-    const problem = limitProblem(await this.limits(db, profile, cycle), totalPesewas);
+    const problem = limitProblem(await this.limits.of(db, profile, cycle), totalPesewas);
     if (problem) throw conflict(problem.code, problem.message);
     return { profile, cycle, lines, totalPesewas };
-  }
-
-  private async limits(
-    db: Prisma.TransactionClient,
-    profile: InvestorProfile,
-    cycle: Cycle,
-  ): Promise<InvestmentLimits> {
-    const investorId = profile.userId;
-    const sum = async (where: Prisma.InvestmentWhereInput) => {
-      const { _sum } = await db.investment.aggregate({
-        where: { investorId, status: 'active', ...where },
-        _sum: { amountPesewas: true },
-      });
-      return Number(_sum.amountPesewas ?? 0);
-    };
-    const yearAgo = new Date();
-    yearAgo.setUTCFullYear(yearAgo.getUTCFullYear() - 1);
-
-    const cap = await this.setting(db, 'investor_cycle_cap_pesewas');
-    const percent = await this.setting(db, 'retail_income_limit_percent');
-    const income = Math.floor((Number(profile.annualIncomePesewas ?? 0) * percent) / 100);
-    const counted =
-      (await sum({ signedAt: { gte: yearAgo } })) + Number(profile.otherCrowdfundingPesewas ?? 0);
-    const left = (limit: number, used: number) => Math.max(limit - used, 0);
-    return {
-      balancePesewas: await this.ledger.balance(db, investorId),
-      cap: { pesewas: cap, leftPesewas: left(cap, await sum({ cycleId: cycle.id })) },
-      // Staff saw the proof when they approved a qualified investor.
-      income:
-        profile.investorType === 'qualified'
-          ? null
-          : { percent, pesewas: income, leftPesewas: left(income, counted) },
-      cycleLeftPesewas: left(cycle.targetPesewas, await this.cycles.raised(db, cycle.id)),
-    };
-  }
-
-  private async setting(db: Prisma.TransactionClient, key: string): Promise<number> {
-    const { value } = await db.setting.findUniqueOrThrow({ where: { key } });
-    return z.number().nonnegative().parse(value);
-  }
-
-  private async approvedProfile(
-    db: Prisma.TransactionClient,
-    userId: string,
-  ): Promise<InvestorProfile | null> {
-    const check = await latestCheck(db, userId);
-    return check?.status === 'approved'
-      ? db.investorProfile.findUnique({ where: { userId } })
-      : null;
   }
 
   private async takeNumbers(count: number): Promise<number[]> {

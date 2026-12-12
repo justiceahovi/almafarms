@@ -40,6 +40,12 @@ No SMS is sent in development (`SMS_PROVIDER=console`). The app shows the code o
 
 Identity checks are made up in development (`KYC_PROVIDER=test`) and need the worker running. A Ghana Card number that ends in 9 fails the check, every other one passes. Only staff with the Operations role can review them, so invite one from the admin site.
 
+Messages to phones and email are not sent in development either (`PUSH_PROVIDER=console`, `EMAIL_PROVIDER=console`). The worker prints them in its log, and investors see them in the app. A phone only gets them after these steps:
+
+1. Create the project in an Expo account with `npx eas-cli init` in `apps/mobile`. This writes its id to `app.json`, which switches push on in the app.
+2. Add the app to a Firebase project, put its `google-services.json` in `app.json` and upload the Firebase service account key to Expo.
+3. Build the app again, because older builds do not contain push. Then set `PUSH_PROVIDER=expo` for the worker.
+
 To try a deposit: a super admin enters a made-up company account under "Bank account", a Finance person records the deposit, and the super admin confirms it. The investor needs an approved identity check first.
 
 To try investing: open a cycle under "Cycles", give an approved investor a confirmed deposit, then use Invest in the app. The signing code shows on the screen. Retail investors can invest up to 10% of the yearly income they declared.

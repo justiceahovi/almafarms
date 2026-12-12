@@ -41,6 +41,7 @@ export class DashboardService {
             cancellations: await db.investmentCancellation.count({
               where: { status: 'requested' },
             }),
+            tickets: await db.supportTicket.count({ where: { status: 'open' } }),
           },
         };
       },

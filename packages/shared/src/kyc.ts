@@ -200,26 +200,3 @@ export interface KycCase extends KycQueueItem {
   /** False when the investor has sent a newer one. */
   latest: boolean;
 }
-
-export const NOTIFICATION_KINDS = [
-  'kyc_approved',
-  'kyc_rejected',
-  'kyc_more_info',
-  'deposit_credited',
-  'receipt_not_used',
-  'investment_made',
-  'investment_cancelled',
-] as const;
-export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
-export interface Notification {
-  id: string;
-  kind: NotificationKind;
-  title: string;
-  body: string;
-  createdAt: string;
-  read: boolean;
-}
-export interface NotificationList {
-  items: Notification[];
-  unread: number;
-}

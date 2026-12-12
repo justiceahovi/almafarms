@@ -1,0 +1,26 @@
+.messages {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.messages li {
+  max-width: 40rem;
+  padding: 0.875rem 1rem;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+}
+
+.messages li[data-staff] {
+  margin-left: 2rem;
+  background: var(--good-fill);
+}
+
+/* As it was typed, with its line breaks. */
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

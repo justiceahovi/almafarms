@@ -43,6 +43,10 @@ export interface InvestmentLimits {
   cycleLeftPesewas: number;
 }
 
+/** How much this person may still invest in the cycle, whatever their balance is. */
+export const personalRoom = ({ cap, income }: InvestmentLimits): number =>
+  Math.min(cap.leftPesewas, income?.leftPesewas ?? Infinity);
+
 /** Why a total cannot be invested, or null when it can. The app and the API both ask this. */
 export function limitProblem(
   limits: InvestmentLimits,
@@ -183,5 +187,11 @@ export interface Dashboard {
       })
     | null;
   uninvested: { pesewas: number; investors: number };
-  waiting: { kyc: number; deposits: number; unmatched: number; cancellations: number };
+  waiting: {
+    kyc: number;
+    deposits: number;
+    unmatched: number;
+    cancellations: number;
+    tickets: number;
+  };
 }
