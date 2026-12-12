@@ -6,6 +6,7 @@ import { conflict, notFound } from '../common/errors.js';
 import type { Prisma, User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
+const SHOW_RETURNS = 'show_returns';
 const withLatest = {
   versions: { orderBy: { version: 'desc' }, take: 1, include: { creator: true } },
 } as const;
@@ -22,6 +23,7 @@ function toView({ id, active, versions: [latest] }: PlanWithLatest): PlanView {
     amountPesewas: Number(latest.amountPesewas),
     terms: latest.terms,
     riskNotice: latest.riskNotice,
+    returnBasisPoints: latest.returnBasisPoints,
     updatedAt: latest.createdAt.toISOString(),
     updatedBy: latest.creator?.name ?? null,
   };
@@ -70,6 +72,7 @@ export class PlanService {
       const short = (plan: typeof input) => ({
         name: plan.name,
         amountPesewas: plan.amountPesewas,
+        returnBasisPoints: plan.returnBasisPoints,
       });
       await this.audit.record(db, {
         action: 'plan.updated',
@@ -95,6 +98,34 @@ export class PlanService {
         after: { active },
       });
       return { ...before, active };
+    });
+  }
+
+  /**
+   * Whether investors see the return of a plan, also in their agreement. Off until a super admin
+   * says that the board and the legal adviser have approved it.
+   */
+  async returnsVisible(db: Prisma.TransactionClient = this.prisma): Promise<boolean> {
+    const setting = await db.setting.findUnique({ where: { key: SHOW_RETURNS } });
+    return setting?.value === true;
+  }
+
+  async setReturnsVisible(visible: boolean): Promise<void> {
+    await this.prisma.$transaction(async (db) => {
+      const before = await this.returnsVisible(db);
+      if (before === visible) return;
+      await db.setting.upsert({
+        where: { key: SHOW_RETURNS },
+        create: { key: SHOW_RETURNS, value: visible },
+        update: { value: visible },
+      });
+      await this.audit.record(db, {
+        action: visible ? 'settings.returns_shown' : 'settings.returns_hidden',
+        entity: 'setting',
+        entityId: 'Returns in the app',
+        before: { visible: before },
+        after: { visible },
+      });
     });
   }
 

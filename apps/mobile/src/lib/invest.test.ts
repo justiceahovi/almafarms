@@ -1,6 +1,6 @@
 import type { Investment, InvestmentLimits } from '@almafarms/shared';
 import { expect, it } from 'vitest';
-import { byCycle, heldPlans, orderTotal, planFit, totalInvested } from './invest';
+import { byCycle, heldPlans, orderTotal, planFit, returnText, totalInvested } from './invest';
 
 const investment = (change: Partial<Investment>): Investment => ({
   id: 'one',
@@ -18,9 +18,10 @@ const investments = [
   investment({ cycleName: 'Cycle 1' }),
   investment({ planId: 'growth', planName: 'Growth', amountPesewas: 2_500 }),
   investment({ status: 'cancelled', amountPesewas: 9_000 }),
+  investment({ status: 'matured', cycleName: 'Cycle 1', amountPesewas: 7_000 }),
 ];
 
-it('adds up what is active, and nothing that was cancelled', () => {
+it('adds up what is active, and nothing that was cancelled or has ended', () => {
   expect(totalInvested(investments)).toBe(4_500);
   expect(heldPlans(investments)).toMatchObject([
     { planName: 'Growth', count: 1, amountPesewas: 2_500 },
@@ -28,17 +29,22 @@ it('adds up what is active, and nothing that was cancelled', () => {
   ]);
   expect(byCycle(investments).map(([name, items]) => [name, items.length])).toEqual([
     ['Cycle 2', 3],
-    ['Cycle 1', 1],
+    ['Cycle 1', 2],
   ]);
 });
 
 it('adds up an order with the same plan more than once', () => {
   const plans = [
-    { id: 'starter', version: 1, name: 'Starter', amountPesewas: 1_000 },
-    { id: 'growth', version: 1, name: 'Growth', amountPesewas: 2_500 },
+    { id: 'starter', version: 1, name: 'Starter', amountPesewas: 1_000, returnBasisPoints: null },
+    { id: 'growth', version: 1, name: 'Growth', amountPesewas: 2_500, returnBasisPoints: null },
   ];
   expect(orderTotal(plans, { starter: 2, growth: 1 })).toBe(4_500);
   expect(orderTotal(plans, {})).toBe(0);
+});
+
+it('says nothing about a return that is not shown', () => {
+  expect(returnText({ returnBasisPoints: null })).toBeNull();
+  expect(returnText({ returnBasisPoints: 1_250 })).toBe('12.5% return for the whole cycle');
 });
 
 it('says how often a plan fits, held back by the tightest limit', () => {

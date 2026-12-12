@@ -29,19 +29,30 @@ export class NotificationService {
   }
 
   /** The same message to many people. With a `onceKey`, only to those who never got it. */
-  async addAll(
+  addAll(
     db: Prisma.TransactionClient,
     userIds: string[],
     kind: NotificationKind,
     payload: Payload,
+    about?: About,
+  ): Promise<void> {
+    const messages = userIds.map((userId) => ({ userId, payload }));
+    return this.addEach(db, kind, messages, about);
+  }
+
+  /** For many people, each with their own amounts. */
+  async addEach(
+    db: Prisma.TransactionClient,
+    kind: NotificationKind,
+    messages: { userId: string; payload: Payload }[],
     about: About = {},
   ): Promise<void> {
     const emailedAt = EMAILED.has(kind) ? null : new Date();
-    for (let start = 0; start < userIds.length; start += CHUNK) {
+    for (let start = 0; start < messages.length; start += CHUNK) {
       await db.notification.createMany({
-        data: userIds
+        data: messages
           .slice(start, start + CHUNK)
-          .map((userId) => ({ userId, kind, payload, emailedAt, ...about })),
+          .map((message) => ({ ...message, kind, emailedAt, ...about })),
         skipDuplicates: about.onceKey !== undefined,
       });
     }

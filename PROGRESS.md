@@ -3,7 +3,7 @@
 Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they are done and add the date. Spec: [SPEC.md](SPEC.md)
 
 **Last updated:** 2026-12-12
-**Current phase:** Phase 5, Reports, notifications and support (built and tested locally; messages on real phones need Expo and Firebase accounts, email needs a provider). Phase 4 needs the final agreement text and the cancellation policy. Phase 3 needs the company bank account. Phase 2 still needs a KYC provider and Phase 1 an SMS provider. Phase 0 hosting items are on hold while development stays local
+**Current phase:** Phase 6, Earnings and payouts (built and tested locally; needs the return of each plan, and the approval of the board and the legal adviser before investors see one). Phase 5 needs Expo and Firebase accounts for messages on real phones, and an email provider. Phase 4 needs the final agreement text and the cancellation policy. Phase 3 needs the company bank account. Phase 2 still needs a KYC provider and Phase 1 an SMS provider. Phase 0 hosting items are on hold while development stays local
 
 ## Summary
 
@@ -15,7 +15,7 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 | 3. Cycles, plans and deposits | In progress | 2026-12-12 | |
 | 4. Allocating to plans | In progress | 2026-12-12 | |
 | 5. Reports, notifications and support | In progress | 2026-12-12 | |
-| 6. Earnings and payouts | Blocked: return model | | |
+| 6. Earnings and payouts | In progress | 2026-12-12 | |
 | 7. Hardening and app store launch | Not started | | |
 
 ## Done so far
@@ -94,15 +94,15 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 - [x] 2026-12-12: Reminder jobs: a balance that waits, and a cycle that closes soon (tested, seen in the app only)
 - [x] 2026-12-12: Support tickets end to end (tried in a browser)
 
-## Phase 6: Earnings and payouts (blocked)
+## Phase 6: Earnings and payouts
 
-- [ ] Board decision on return model, rates and maturity
-- [ ] earnings, payouts, payout_accounts tables
-- [ ] App: payout account
-- [ ] Admin: compute and approve earnings
-- [ ] Admin: record and approve payouts
-- [ ] App: earnings and payout history
-- [ ] Cycle close handling for uninvested balance
+- [ ] Return model, rates and maturity. The model was decided on 2026-12-12: a fixed percentage, different for each plan. The percentages themselves are still needed, with the approval of the board and the legal adviser
+- [x] 2026-12-12: earnings, payouts and payout_accounts tables. The database itself refuses a second approval by the same person, a payment above the balance and any change to what was approved
+- [x] 2026-12-12: App: payout account, confirmed with a code and checked by staff (tried in a browser)
+- [x] 2026-12-12: Admin: compute and approve earnings (tried in a browser)
+- [x] 2026-12-12: Admin: record and approve payouts (tried in a browser)
+- [x] 2026-12-12: App: earnings statements and payout history (tried in a browser)
+- [ ] Cycle close handling for uninvested balance. Both ways work since 2026-12-12: Finance can pay it out, or it stays for the next cycle. Which one is the rule needs the board
 
 ## Phase 7: Hardening and app store launch
 
@@ -116,7 +116,7 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 
 ## Open decisions
 
-- [ ] Return model, rates and maturity (board)
+- [ ] Return of each plan in %, and how long a cycle lasts (board). Model decided: a fixed percentage for each plan
 - [ ] Licensed crowdfunding intermediary required? (legal, SEC)
 - [ ] Company receiving bank account (management)
 - [ ] Uninvested balance at cycle close: refund or carry over (board)
@@ -162,4 +162,11 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 | 2026-12-12 | Messages on phones and by email never show amounts or reasons, because others can see a locked phone and email addresses are not checked. The details are in the app. Reports and reminders are not emailed. |
 | 2026-12-12 | Reminders go out once a day from 9:00 Ghana time, to approved investors who can still invest the smallest plan. Closing soon: at 7 days and at 1 day. Waiting balance: after 3 days, once for each change of the balance. |
 | 2026-12-12 | A message that cannot be sent is tried again for 24 hours. It stays in the app either way. |
+| 2026-12-12 | Return model, from Jay: a fixed percentage, different for each plan. It is read as a percentage for the whole cycle, not for a year. At the end, everyone gets the investment back with the percentage on top. |
+| 2026-12-12 | A super admin sets the percentage in a new version of the plan, so an investment keeps the one it was signed with. For investments signed before there was one, Finance enters it at the end of the cycle and the second person sees that it was entered by hand. |
+| 2026-12-12 | Investors see no percentage, also not in the agreement, until a super admin turns that on under Plans and confirms that the board and the legal adviser approved it. |
+| 2026-12-12 | Earnings can be calculated once a cycle is closed and no cancellation waits. Approval credits every balance, ends the investments and settles the cycle for good. A wrong calculation can only be rejected before that. |
+| 2026-12-12 | Finance records a payment after sending the money. It comes off the balance at once, so it cannot be spent twice, and goes back if the second person rejects it. An approved payment cannot be changed. |
+| 2026-12-12 | A payout account needs a code from the investor's phone and a check by Finance or a super admin. Until a new one is approved, payments go to the old one. |
+| 2026-12-12 | Not built: an export for Finance, investors asking for a payment themselves, and payments during a cycle. Finance sees everyone with a balance under Payouts. |
 | 2026-12-12 | Only Operations sees and answers support questions. Investors see answers as from Almafarms, staff see who wrote them. Someone who writes back reopens the question. |

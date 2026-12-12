@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { formatGhs, investmentNumber } from '@almafarms/shared';
+import { formatGhs, formatRate, investmentNumber } from '@almafarms/shared';
 import PDFDocument from 'pdfkit';
 
 export interface Agreement {
@@ -13,6 +13,8 @@ export interface Agreement {
   planVersion: number;
   amountPesewas: number;
   cycleName: string;
+  /** Null when returns are not shown to investors. */
+  returnBasisPoints: number | null;
   terms: string;
   riskNotice: string;
   signedAt: Date;
@@ -80,6 +82,12 @@ export async function agreementPdf(agreement: Agreement): Promise<Buffer> {
     ['Amount invested', formatGhs(agreement.amountPesewas)],
     ['Paid from', 'The investor’s Almafarms balance, on the day of signing'],
     ['Cycle', agreement.cycleName],
+    ...(agreement.returnBasisPoints === null
+      ? []
+      : ([['Return for the whole cycle', formatRate(agreement.returnBasisPoints)]] satisfies [
+          string,
+          string,
+        ][])),
   ]);
   heading(`Terms of the ${agreement.planName} plan, version ${agreement.planVersion}`);
   body(agreement.terms);

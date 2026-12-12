@@ -3,7 +3,7 @@ import { LoadState } from '@/components/load-state';
 import { PlanRow } from '@/components/plan-row';
 import { ReportRows } from '@/components/report-rows';
 import { Body, Button, Card, Heading, Screen, Title } from '@/components/ui';
-import { planFit } from '@/lib/invest';
+import { planFit, returnText } from '@/lib/invest';
 import { useHiddenBalance } from '@/lib/use-hidden-balance';
 import { useLoad } from '@/lib/use-load';
 import { type Investing, type Report, formatGhs } from '@almafarms/shared';
@@ -35,11 +35,16 @@ export default function DiscoverScreen() {
           )}
           <Card>
             <Heading>Plans</Heading>
-            {data.plans.map(({ id, name, amountPesewas }) => (
+            {data.plans.map(({ id, name, amountPesewas, returnBasisPoints }) => (
               <PlanRow
                 key={id}
                 title={`${name}, ${formatGhs(amountPesewas)}`}
-                detail={(!hidden && planFit(data.limits, amountPesewas)) || 'Fixed amount'}
+                detail={[
+                  returnText({ returnBasisPoints }),
+                  (!hidden && planFit(data.limits, amountPesewas)) || 'Fixed amount',
+                ]
+                  .filter(Boolean)
+                  .join('\n')}
                 unitPesewas={amountPesewas}
                 onPress={() => {
                   router.push({ pathname: '/plan/[id]', params: { id } });

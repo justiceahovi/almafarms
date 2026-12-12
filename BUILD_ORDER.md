@@ -125,7 +125,7 @@ This is the first release that can go live, once the legal items in the spec's o
 
 ## Phase 6: Earnings and payouts
 
-**Blocked until the board chooses the return model** (profit share, fixed return or equity) and sets rates and maturity periods.
+**Return model:** a fixed percentage for the whole cycle, different for each plan. The board still has to set the percentages.
 
 1. Data: `earnings`, `payouts`, `payout_accounts`.
 2. App: add and verify payout account (MoMo or bank). Changes require re-verification.
@@ -156,7 +156,7 @@ This is the first release that can go live, once the legal items in the spec's o
 
 | Item | Blocks |
 | --- | --- |
-| Return model, rates and maturity | Phase 6 |
+| Return of each plan in %, and how long a cycle lasts | Phase 6 go-live |
 | Licensed crowdfunding intermediary required? | Go-live of Phase 4 |
 | Company receiving bank account | Phase 3 go-live |
 | Uninvested balance at cycle close: refund or carry over | Phase 6 cycle close |

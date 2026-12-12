@@ -2,7 +2,7 @@ import { CycleCard } from '@/components/cycle-card';
 import { LoadState } from '@/components/load-state';
 import { TermsCard } from '@/components/terms-card';
 import { Body, Button, Card, Heading, Screen, Title } from '@/components/ui';
-import { heldPlans, planFit } from '@/lib/invest';
+import { heldPlans, planFit, returnText } from '@/lib/invest';
 import { useHiddenBalance } from '@/lib/use-hidden-balance';
 import { useLoad } from '@/lib/use-load';
 import { type Investing, type PlanTerms, formatGhs } from '@almafarms/shared';
@@ -24,12 +24,14 @@ export default function PlanScreen() {
     );
   }
   const held = heldPlans(investing.investments).find(({ planId }) => planId === plan.id);
+  const earns = returnText(plan);
   const fit = planFit(investing.limits, plan.amountPesewas);
   return (
     <Screen onRefresh={refresh}>
       <Title>{plan.name}</Title>
       <Card>
         <Heading>{formatGhs(plan.amountPesewas)}</Heading>
+        {earns && <Body>{earns}</Body>}
         <Body muted>For each investment. The amount is fixed, and you can buy several.</Body>
         {!hidden && held && (
           <Body>

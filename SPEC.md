@@ -60,7 +60,7 @@ The Expo app has five tabs after sign-in: Home, Invest, Portfolio, Reports and P
 | Plan detail and agreement | Pick one or more plans (several of the same plan allowed) up to the available balance, review full terms and risk statement, e-sign each agreement by typed name plus one-time code |
 | Fund my account | No payment in the app. Shows the company's bank details and the investor's personal deposit reference to quote. Optional receipt upload. Lists deposits as pending or credited, and the available balance |
 | Portfolio | Investments by cycle, status, receipts and agreement PDFs |
-| Earnings and payouts | Earnings statements and payout history (format TBD by return model) |
+| Earnings and payouts | Earnings statements and payout history (a statement for each cycle) |
 | Reports | Farm performance reports and updates, as PDF and in-app posts |
 | Notifications | Push and in-app: KYC result, deposit credited, balance not yet invested, new report, payout sent |
 | Support | Submit a complaint or question and track replies |
@@ -79,7 +79,7 @@ The Next.js admin is for staff only. Access depends on role, and every write is 
 | Plans | Super admin | Edit names, amounts, terms text, risk notice, active or inactive |
 | Investments | Ops, Finance | List, filter by status, view agreement and payment, cancel or refund with approval |
 | Deposits | Finance | Record a bank deposit against an investor (amount, date, payer, bank reference, receipt). A second staff member confirms it, which credits the investor's balance. Unmatched deposits queue. Monthly reconciliation against bank statements |
-| Earnings and payouts | Finance | Compute earnings for a cycle (method TBD), approve by two people, record payouts made, export |
+| Earnings and payouts | Finance | Compute earnings for a cycle (a fixed percentage for each plan), approve by two people, record payouts made, export |
 | Reports | Ops | Publish performance reports and updates to investors |
 | Support | Ops | Complaints and questions inbox with status and replies |
 | Staff and roles | Super admin | Invite staff, assign roles, enforce two-factor sign-in |
@@ -134,7 +134,7 @@ There are 17 core Postgres tables. Money is stored as integer pesewas, never as 
 | ledger\_entries | id, investor\_id, type, amount\_pesewas, deposit\_id, investment\_id, created\_by, at | Append-only. Type: deposit (credit), investment (debit), refund, adjustment |
 | investments | id, investor\_id, cycle\_id, plan\_id, amount\_pesewas, status, agreement\_doc\_id, signed\_at | Many per investor per cycle. Status: active, matured, cancelled, refunded |
 | payout\_accounts | id, user\_id, type, network, number, verified\_at | MoMo or bank |
-| earnings | id, investment\_id, period, amount\_pesewas, method, calculated\_by, approved\_by | Method depends on the return model (TBD) |
+| earnings | id, investment\_id, period, amount\_pesewas, method, calculated\_by, approved\_by | A fixed percentage for each plan, for the whole cycle |
 | payouts | id, earnings\_id, payout\_account\_id, amount\_pesewas, txn\_reference, paid\_at, status, approved\_by\_1, approved\_by\_2 | Two-person approval |
 | reports | id, cycle\_id, title, body, pdf\_doc\_id, published\_at | Performance reports |
 | notifications | id, user\_id, kind, payload, read\_at | Push and in-app |
@@ -192,11 +192,11 @@ The app holds investor money flows and national ID data, so these controls are p
 
 ## Open items and release phases
 
-The board and legal advisers must settle these items before earnings and payouts can be built. Everything else can start now.
+The board and legal advisers must settle these items before real money comes in.
 
 | Open item | Who decides | What it blocks |
 | --- | --- | --- |
-| Return model: profit share, fixed return or equity | Board | Earnings calculation, statements, payout schedule |
+| Approval of the return model: a fixed percentage for each plan, for the whole cycle | Board | Earnings calculation, statements, payout schedule |
 | Return rates, maturity periods and risk class per plan | Board, financial adviser | Plan terms text, earnings |
 | Whether a licensed crowdfunding intermediary is required | Legal adviser, SEC | Receiving account, sign-up wording |
 | Company receiving bank account, and what happens to uninvested balance when a cycle closes (refund or carry over) | Management, board | Funding screen, cycle close |

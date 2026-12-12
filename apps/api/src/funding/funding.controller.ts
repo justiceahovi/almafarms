@@ -18,6 +18,7 @@ import {
   planVersionSchema,
   recordDepositSchema,
   refuseSchema,
+  returnsVisibleSchema,
 } from '@almafarms/shared';
 import {
   Body,
@@ -125,6 +126,19 @@ export class SetupController {
     @Body(new ZodPipe(planActiveSchema)) body: z.output<typeof planActiveSchema>,
   ): Promise<Plan> {
     return this.plans.setActive(id, body.active);
+  }
+
+  @Get('returns')
+  async returnsVisible(): Promise<{ visible: boolean }> {
+    return { visible: await this.plans.returnsVisible() };
+  }
+
+  @HttpCode(204)
+  @Post('returns')
+  setReturnsVisible(
+    @Body(new ZodPipe(returnsVisibleSchema)) body: z.output<typeof returnsVisibleSchema>,
+  ): Promise<void> {
+    return this.plans.setReturnsVisible(body.visible);
   }
 
   @Get('bank-account')

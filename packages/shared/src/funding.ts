@@ -49,6 +49,12 @@ export const planVersionSchema = z.object({
   amountPesewas: amountSchema,
   terms: words(10, 50_000, 'Enter the terms'),
   riskNotice: words(10, 5_000, 'Enter the risk notice'),
+  /** For the whole cycle, in hundredths of a percent. Null while the board has not decided. */
+  returnBasisPoints: z
+    .int('Enter a percentage, such as 12.5')
+    .min(1, 'Enter a percentage above 0')
+    .max(10_000, 'Check the percentage')
+    .nullable(),
   /** The version this edit started from, so two people cannot overwrite each other. */
   basedOn: z.number().int().positive(),
 });
@@ -63,6 +69,7 @@ export interface Plan {
   amountPesewas: number;
   terms: string;
   riskNotice: string;
+  returnBasisPoints: number | null;
   updatedAt: string;
   updatedBy: string | null;
 }

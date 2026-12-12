@@ -3,7 +3,7 @@ import { PlanRow } from '@/components/plan-row';
 import { SignOrder } from '@/components/sign-order';
 import { Stepper } from '@/components/stepper';
 import { Body, Button, Card, Heading, Notice, Screen, Title } from '@/components/ui';
-import { type Counts, orderTotal } from '@/lib/invest';
+import { type Counts, orderTotal, returnText } from '@/lib/invest';
 import { session } from '@/lib/session';
 import { useLoad } from '@/lib/use-load';
 import { useSubmit } from '@/lib/use-submit';
@@ -108,10 +108,16 @@ export default function InvestScreen() {
         own agreement.
       </Body>
       <Card>
-        {data.plans.map(({ id, name, amountPesewas }) => (
+        {data.plans.map(({ id, name, amountPesewas, returnBasisPoints }) => (
           <View key={id} style={styles.plan}>
             <View style={styles.fill}>
-              <PlanRow title={name} detail={formatGhs(amountPesewas)} unitPesewas={amountPesewas} />
+              <PlanRow
+                title={name}
+                detail={[formatGhs(amountPesewas), returnText({ returnBasisPoints })]
+                  .filter(Boolean)
+                  .join('\n')}
+                unitPesewas={amountPesewas}
+              />
             </View>
             <Stepper
               label={name}

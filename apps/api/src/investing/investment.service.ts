@@ -188,7 +188,7 @@ export class InvestmentService {
     await this.ledger.lock(db, found.investorId);
     const investment = await db.investment.findUniqueOrThrow({ where: { id } });
     if (investment.status !== 'active') {
-      throw conflict('not_active', 'This investment is already cancelled. Reload the page.');
+      throw conflict('not_active', 'This investment is not active any more. Reload the page.');
     }
     return investment;
   }

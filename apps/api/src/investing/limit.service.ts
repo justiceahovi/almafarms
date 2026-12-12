@@ -22,7 +22,7 @@ export class LimitService {
     const investorId = profile.userId;
     const sum = async (where: Prisma.InvestmentWhereInput) => {
       const { _sum } = await db.investment.aggregate({
-        where: { investorId, status: 'active', ...where },
+        where: { investorId, status: { not: 'cancelled' }, ...where },
         _sum: { amountPesewas: true },
       });
       return Number(_sum.amountPesewas ?? 0);

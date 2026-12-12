@@ -34,6 +34,24 @@ const WAITING: {
     roles: ['ops', 'finance', 'super_admin'],
   },
   {
+    key: 'earnings',
+    label: 'Earnings to approve',
+    href: '/earnings',
+    roles: ['finance', 'super_admin'],
+  },
+  {
+    key: 'payouts',
+    label: 'Payments to approve',
+    href: '/payouts?status=recorded',
+    roles: ['finance', 'super_admin'],
+  },
+  {
+    key: 'payoutAccounts',
+    label: 'Payout accounts to check',
+    href: '/payouts/accounts',
+    roles: ['finance', 'super_admin'],
+  },
+  {
     key: 'tickets',
     label: 'Questions and complaints to answer',
     href: '/support',
@@ -74,7 +92,7 @@ export default async function DashboardPage() {
               </p>
             </div>
             <span className={`badge ${cycle.status === 'open' ? '' : 'warn'}`}>
-              {cycle.status === 'open' ? 'Open' : 'Closed'}
+              {{ open: 'Open', settled: 'Settled', closed: 'Closed', draft: 'Draft' }[cycle.status]}
             </span>
           </div>
           <div>

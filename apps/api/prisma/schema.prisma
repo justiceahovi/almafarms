@@ -71,6 +71,14 @@ model User {
   tickets          SupportTicket[]
   supportMessages  SupportMessage[]
 
+  payoutAccounts         PayoutAccount[] @relation("payoutAccountOwner")
+  payoutAccountsReviewed PayoutAccount[] @relation("payoutAccountReviewer")
+  payouts                Payout[]        @relation("payoutInvestor")
+  payoutsRecorded        Payout[]        @relation("payoutRecorder")
+  payoutsDecided         Payout[]        @relation("payoutDecider")
+  earningRunsCalculated  EarningRun[]    @relation("earningRunCalculator")
+  earningRunsDecided     EarningRun[]    @relation("earningRunDecider")
+
   @@index([role, status])
   @@map("users")
 }
@@ -110,6 +118,7 @@ enum CodePurpose {
   sign_up
   password_reset
   invest
+  payout_account
 }
 
 /// A one-time code sent by SMS.
@@ -360,6 +369,7 @@ model Cycle {
 
   investments Investment[]
   reports     Report[]
+  earningRuns EarningRun[]
 
   @@map("cycles")
 }
@@ -377,16 +387,18 @@ model Plan {
 
 /// Never changed, so an investment keeps the terms it was made under.
 model PlanVersion {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  planId        String   @map("plan_id") @db.Uuid
-  version       Int
-  name          String
-  amountPesewas BigInt   @map("amount_pesewas")
-  terms         String
-  riskNotice    String   @map("risk_notice")
+  id                String   @id @default(uuid(7)) @db.Uuid
+  planId            String   @map("plan_id") @db.Uuid
+  version           Int
+  name              String
+  amountPesewas     BigInt   @map("amount_pesewas")
+  terms             String
+  riskNotice        String   @map("risk_notice")
+  /// What the investor gets on top, for the whole cycle. 1250 is 12.5%. Null while not decided.
+  returnBasisPoints Int?     @map("return_basis_points")
   /// Null for the starting values.
-  createdBy     String?  @map("created_by") @db.Uuid
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdBy         String?  @map("created_by") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   plan    Plan  @relation(fields: [planId], references: [id], onDelete: Restrict)
   creator User? @relation(fields: [createdBy], references: [id], onDelete: Restrict)
@@ -447,6 +459,11 @@ enum LedgerType {
   investment
   refund
   adjustment
+  /// An investment that ended, back in the balance.
+  capital
+  earnings
+  /// Paid out to the investor.
+  payout
 }
 
 /// Append-only. An investor's balance is the sum of their entries.
@@ -458,6 +475,8 @@ model LedgerEntry {
   amountPesewas BigInt     @map("amount_pesewas")
   depositId     String?    @unique @map("deposit_id") @db.Uuid
   investmentId  String?    @map("investment_id") @db.Uuid
+  earningId     String?    @map("earning_id") @db.Uuid
+  payoutId      String?    @unique @map("payout_id") @db.Uuid
   createdBy     String     @map("created_by") @db.Uuid
   at            DateTime   @default(now()) @db.Timestamptz(3)
 
@@ -466,9 +485,12 @@ model LedgerEntry {
   deposit  Deposit? @relation(fields: [depositId], references: [id], onDelete: Restrict)
 
   investment Investment? @relation(fields: [investmentId], references: [id], onDelete: Restrict)
+  earning    Earning?    @relation(fields: [earningId], references: [id], onDelete: Restrict)
+  payout     Payout?     @relation(fields: [payoutId], references: [id], onDelete: Restrict)
 
   // Taken from the balance once, and given back at most once.
   @@unique([investmentId, type])
+  @@unique([earningId, type])
   @@index([investorId, id])
   @@map("ledger_entries")
 }
@@ -476,6 +498,8 @@ model LedgerEntry {
 enum InvestmentStatus {
   active
   cancelled
+  /// Its cycle ended, and the money went back to the balance with the earnings.
+  matured
 }
 
 /// One plan bought once, with its own signed agreement. Only the status ever changes.
@@ -502,6 +526,7 @@ model Investment {
   agreement     Document                 @relation(fields: [agreementDocumentId], references: [id], onDelete: Restrict)
   ledgerEntries LedgerEntry[]
   cancellations InvestmentCancellation[]
+  earnings      Earning[]
 
   @@index([investorId, id])
   @@index([cycleId, status])
@@ -618,4 +643,124 @@ model SupportMessage {
 
   @@index([ticketId, id])
   @@map("support_messages")
+}
+
+enum EarningRunStatus {
+  /// Waits for a second person.
+  calculated
+  approved
+  rejected
+}
+
+/// The end of one cycle: every investment goes back with its earnings, after a second person agrees.
+model EarningRun {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  cycleId      String           @map("cycle_id") @db.Uuid
+  status       EarningRunStatus @default(calculated)
+  calculatedBy String           @map("calculated_by") @db.Uuid
+  calculatedAt DateTime         @default(now()) @map("calculated_at") @db.Timestamptz(3)
+  decidedBy    String?          @map("decided_by") @db.Uuid
+  decidedAt    DateTime?        @map("decided_at") @db.Timestamptz(3)
+  /// The reason for a rejection, or a remark with an approval.
+  note         String?
+
+  cycle      Cycle     @relation(fields: [cycleId], references: [id], onDelete: Restrict)
+  calculator User      @relation("earningRunCalculator", fields: [calculatedBy], references: [id], onDelete: Restrict)
+  decider    User?     @relation("earningRunDecider", fields: [decidedBy], references: [id], onDelete: Restrict)
+  earnings   Earning[]
+
+  @@index([cycleId, id])
+  @@index([status, id])
+  @@map("earning_runs")
+}
+
+/// What one investment earns in a run, with everything it was calculated from. Never changed.
+model Earning {
+  id              String @id @default(uuid(7)) @db.Uuid
+  runId           String @map("run_id") @db.Uuid
+  investmentId    String @map("investment_id") @db.Uuid
+  capitalPesewas  BigInt @map("capital_pesewas")
+  rateBasisPoints Int    @map("rate_basis_points")
+  amountPesewas   BigInt @map("amount_pesewas")
+
+  run           EarningRun    @relation(fields: [runId], references: [id], onDelete: Restrict)
+  investment    Investment    @relation(fields: [investmentId], references: [id], onDelete: Restrict)
+  ledgerEntries LedgerEntry[]
+
+  @@unique([runId, investmentId])
+  @@index([investmentId])
+  @@map("earnings")
+}
+
+enum PayoutAccountType {
+  momo
+  bank
+}
+
+enum PayoutAccountStatus {
+  pending
+  verified
+  rejected
+  /// A newer account took its place.
+  replaced
+}
+
+/// Where an investor gets paid. A change is a new row that staff check first.
+model PayoutAccount {
+  id          String              @id @default(uuid(7)) @db.Uuid
+  userId      String              @map("user_id") @db.Uuid
+  type        PayoutAccountType
+  /// The Mobile Money network or the bank.
+  provider    String
+  accountName String              @map("account_name")
+  number      String
+  status      PayoutAccountStatus @default(pending)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  reviewedBy  String?             @map("reviewed_by") @db.Uuid
+  reviewedAt  DateTime?           @map("reviewed_at") @db.Timestamptz(3)
+  reason      String?
+
+  user     User     @relation("payoutAccountOwner", fields: [userId], references: [id], onDelete: Restrict)
+  reviewer User?    @relation("payoutAccountReviewer", fields: [reviewedBy], references: [id], onDelete: Restrict)
+  payouts  Payout[]
+
+  @@index([userId, id])
+  @@index([status, id])
+  @@map("payout_accounts")
+}
+
+enum PayoutStatus {
+  /// Paid outside the app, and waits for a second person. Already taken from what can be spent.
+  recorded
+  approved
+  rejected
+}
+
+/// Money that Finance sent to an investor. Never deleted, and fixed once decided.
+model Payout {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  /// Shown as PAY-00001.
+  number          Int          @unique @default(autoincrement())
+  investorId      String       @map("investor_id") @db.Uuid
+  payoutAccountId String       @map("payout_account_id") @db.Uuid
+  amountPesewas   BigInt       @map("amount_pesewas")
+  paidOn          DateTime     @map("paid_on") @db.Date
+  /// From the bank or Mobile Money, in capitals without spaces. The same one cannot be used twice.
+  reference       String
+  status          PayoutStatus @default(recorded)
+  recordedBy      String       @map("recorded_by") @db.Uuid
+  recordedAt      DateTime     @default(now()) @map("recorded_at") @db.Timestamptz(3)
+  decidedBy       String?      @map("decided_by") @db.Uuid
+  decidedAt       DateTime?    @map("decided_at") @db.Timestamptz(3)
+  note            String?
+
+  investor    User          @relation("payoutInvestor", fields: [investorId], references: [id], onDelete: Restrict)
+  account     PayoutAccount @relation(fields: [payoutAccountId], references: [id], onDelete: Restrict)
+  recorder    User          @relation("payoutRecorder", fields: [recordedBy], references: [id], onDelete: Restrict)
+  decider     User?         @relation("payoutDecider", fields: [decidedBy], references: [id], onDelete: Restrict)
+  ledgerEntry LedgerEntry?
+
+  @@index([status, id])
+  @@index([investorId, id])
+  @@map("payouts")
 }

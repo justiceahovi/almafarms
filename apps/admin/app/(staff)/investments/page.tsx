@@ -18,6 +18,7 @@ type Search = Record<string, string | string[] | undefined>;
 
 const TABS = [
   { value: 'active', label: 'Active' },
+  { value: 'matured', label: 'Ended' },
   { value: 'cancelling', label: 'Waiting for approval to cancel' },
   { value: 'cancelled', label: 'Cancelled' },
 ] as const;

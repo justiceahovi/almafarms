@@ -12,6 +12,11 @@ export const NOTIFICATION_KINDS = [
   'support_reply',
   'balance_waiting',
   'cycle_closing',
+  'earnings_paid',
+  'payout_sent',
+  'payout_account_added',
+  'payout_account_verified',
+  'payout_account_rejected',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 export interface Notification {

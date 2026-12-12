@@ -1,6 +1,6 @@
 'use client';
 
-import { type Plan, formatGhs, pesewasInput } from '@almafarms/shared';
+import { type Plan, formatGhs, formatRate, pesewasInput } from '@almafarms/shared';
 import { useState, useTransition } from 'react';
 import type { ActionResult } from '@/lib/attempt';
 import { formatDateTime } from '@/lib/format';
@@ -19,7 +19,12 @@ export function PlanCard({ plan }: { plan: Plan }) {
       <div className="pageHead">
         <div>
           <h2>{plan.name}</h2>
-          <p>{formatGhs(plan.amountPesewas)}</p>
+          <p>
+            {formatGhs(plan.amountPesewas)},{' '}
+            {plan.returnBasisPoints === null
+              ? 'no return set yet'
+              : `${formatRate(plan.returnBasisPoints)} return for the whole cycle`}
+          </p>
           <p className="muted">
             Version {plan.version}, {formatDateTime(plan.updatedAt)}
             {plan.updatedBy && ` by ${plan.updatedBy}`}
@@ -67,6 +72,18 @@ export function PlanCard({ plan }: { plan: Plan }) {
                 inputMode="decimal"
                 defaultValue={pesewasInput(plan.amountPesewas)}
                 required
+              />
+            </label>
+            <label className="field">
+              Return for the whole cycle, in %
+              <input
+                name="rate"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="Empty while not decided"
+                defaultValue={
+                  plan.returnBasisPoints === null ? '' : String(plan.returnBasisPoints / 100)
+                }
               />
             </label>
           </div>

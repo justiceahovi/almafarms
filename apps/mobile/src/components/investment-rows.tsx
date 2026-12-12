@@ -1,7 +1,14 @@
 import { formatDay } from '@/lib/input';
 import { type Investment, formatGhs, investmentNumber } from '@almafarms/shared';
+import type { Tone } from '@/lib/kyc';
 import { Badge } from './badge';
 import { PlanRow } from './plan-row';
+
+const STATUS: Record<Investment['status'], { label: string; tone: Tone }> = {
+  active: { label: 'Active', tone: 'good' },
+  matured: { label: 'Ended', tone: 'good' },
+  cancelled: { label: 'Cancelled', tone: 'bad' },
+};
 
 interface InvestmentRowsProps {
   investments: Investment[];
@@ -12,7 +19,7 @@ interface InvestmentRowsProps {
 export function InvestmentRows({ investments, hidden, onPress }: InvestmentRowsProps) {
   return investments.map((investment) => {
     const { id, number, planName, amountPesewas, status, signedAt } = investment;
-    const label = status === 'active' ? 'Active' : 'Cancelled';
+    const { label, tone } = STATUS[status];
     return (
       <PlanRow
         key={id}
@@ -27,7 +34,7 @@ export function InvestmentRows({ investments, hidden, onPress }: InvestmentRowsP
           })
         }
       >
-        <Badge tone={status === 'active' ? 'good' : 'bad'}>{label}</Badge>
+        <Badge tone={tone}>{label}</Badge>
       </PlanRow>
     );
   });

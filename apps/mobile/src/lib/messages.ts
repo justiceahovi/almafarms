@@ -16,6 +16,13 @@ export function screenFor({ kind, subjectId }: PushData): Href {
     case 'investment_made':
     case 'investment_cancelled':
       return '/portfolio';
+    case 'earnings_paid':
+    case 'payout_sent':
+      return '/payouts';
+    case 'payout_account_added':
+    case 'payout_account_verified':
+    case 'payout_account_rejected':
+      return '/payout-account';
     case 'balance_waiting':
     case 'cycle_closing':
       return '/discover';
@@ -37,6 +44,11 @@ export const MESSAGE_ICONS: Record<NotificationKind, IconName> = {
   receipt_not_used: 'file',
   investment_made: 'leaf',
   investment_cancelled: 'leaf',
+  earnings_paid: 'leaf',
+  payout_sent: 'bank',
+  payout_account_added: 'bank',
+  payout_account_verified: 'bank',
+  payout_account_rejected: 'bank',
   balance_waiting: 'activity',
   cycle_closing: 'activity',
   report_published: 'file',

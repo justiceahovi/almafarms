@@ -5,7 +5,7 @@ import type {
   OfferedPlan,
   PlanTerms,
 } from '@almafarms/shared';
-import { limitProblem, personalRoom } from '@almafarms/shared';
+import { formatRate, limitProblem, personalRoom } from '@almafarms/shared';
 
 /** How many of each plan, by its id. */
 export type Counts = Record<string, number>;
@@ -16,6 +16,10 @@ export const orderTotal = (plans: OfferedPlan[], counts: Counts): number =>
 /** What is sent: each plan in the version that was on the screen. */
 export const orderItems = (plans: PlanTerms[], counts: Counts) =>
   plans.map(({ id, version }) => ({ planId: id, version, count: counts[id] ?? 0 }));
+
+/** Null while the company does not show returns. */
+export const returnText = ({ returnBasisPoints }: Pick<OfferedPlan, 'returnBasisPoints'>) =>
+  returnBasisPoints === null ? null : `${formatRate(returnBasisPoints)} return for the whole cycle`;
 
 /** One line about what this person can do with a plan now. */
 export function planFit(limits: InvestmentLimits | null, amountPesewas: number): string | null {

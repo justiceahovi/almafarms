@@ -58,7 +58,14 @@ export default function PortfolioScreen() {
       )}
       <Card>
         <Heading>Earnings and payouts</Heading>
-        <Body muted>Statements will appear here once it is decided how returns are paid.</Body>
+        <Body muted>What each cycle brought, and the money we sent you.</Body>
+        <Button
+          label="See earnings and payouts"
+          kind="secondary"
+          onPress={() => {
+            router.push('/payouts');
+          }}
+        />
       </Card>
     </Screen>
   );

@@ -55,6 +55,26 @@ export default function ProfileScreen() {
           />
         )}
       </Card>
+      {kyc?.status === 'approved' && (
+        <Card>
+          <Heading>Getting paid</Heading>
+          <Row
+            title="Payout account"
+            detail="Where we send your money"
+            icon="bank"
+            onPress={() => {
+              router.push('/payout-account');
+            }}
+          />
+          <Row
+            title="Earnings and payouts"
+            icon="activity"
+            onPress={() => {
+              router.push('/payouts');
+            }}
+          />
+        </Card>
+      )}
       <Card>
         <Heading>Help</Heading>
         <Row

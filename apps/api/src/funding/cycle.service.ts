@@ -50,7 +50,7 @@ export class CycleService {
   /** What people have invested in it so far. */
   async raised(db: Prisma.TransactionClient, id: string): Promise<number> {
     const { _sum } = await db.investment.aggregate({
-      where: { cycleId: id, status: 'active' },
+      where: { cycleId: id, status: { not: 'cancelled' } },
       _sum: { amountPesewas: true },
     });
     return Number(_sum.amountPesewas ?? 0);
@@ -106,6 +106,15 @@ export class CycleService {
         throw conflict('cycle_status', 'This cycle has changed. Reload the page.');
       }
       if (status === 'open') {
+        const ended = await db.earningRun.count({
+          where: { cycleId: id, status: { not: 'rejected' } },
+        });
+        if (ended > 0) {
+          throw conflict(
+            'cycle_ending',
+            'The earnings of this cycle are already calculated, so it cannot open again.',
+          );
+        }
         const open = await db.cycle.findFirst({ where: { status: 'open' } });
         if (open)
           throw conflict('cycle_open', `Close "${open.name}" first. One cycle can be open.`);

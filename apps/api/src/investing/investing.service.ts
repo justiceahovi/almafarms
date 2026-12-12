@@ -45,12 +45,15 @@ export const toInvestment = (
   signedAt: row.signedAt.toISOString(),
 });
 
-const toOffer = ({ id, version, name, amountPesewas }: Plan): OfferedPlan => ({
-  id,
-  version,
-  name,
-  amountPesewas,
-});
+const toOffer =
+  (returnsVisible: boolean) =>
+  ({ id, version, name, amountPesewas, returnBasisPoints }: Plan): OfferedPlan => ({
+    id,
+    version,
+    name,
+    amountPesewas,
+    returnBasisPoints: returnsVisible ? returnBasisPoints : null,
+  });
 
 /** From a balance to signed investments. */
 @Injectable()
@@ -86,7 +89,9 @@ export class InvestingService {
             targetPesewas: cycle.targetPesewas,
             raisedPesewas: await this.cycles.raised(db, cycle.id),
           },
-          plans: (await this.plans.list(db)).filter(({ active }) => active).map(toOffer),
+          plans: (await this.plans.list(db))
+            .filter(({ active }) => active)
+            .map(toOffer(await this.plans.returnsVisible(db))),
           limits: profile && cycle && (await this.limits.of(db, profile, cycle)),
           investments: rows.map(toInvestment),
         };
@@ -99,7 +104,8 @@ export class InvestingService {
   async terms(planId: string): Promise<PlanTerms> {
     const plan = (await this.plans.list()).find(({ id, active }) => id === planId && active);
     if (!plan) throw notFound('This plan is not available');
-    return { ...toOffer(plan), terms: plan.terms, riskNotice: plan.riskNotice };
+    const offer = toOffer(await this.plans.returnsVisible())(plan);
+    return { ...offer, terms: plan.terms, riskNotice: plan.riskNotice };
   }
 
   /** Checks everything first, so nobody signs something that cannot go through. */
@@ -120,7 +126,11 @@ export class InvestingService {
     if (order?.userId !== user.id) throw codeExpired();
 
     // The agreements are written first, because that is too slow to do while others wait.
-    const { cycle, profile, lines, totalPesewas } = await this.check(this.prisma, user, order);
+    const { cycle, profile, lines, totalPesewas, returnsVisible } = await this.check(
+      this.prisma,
+      user,
+      order,
+    );
     const signedAt = new Date();
     const plans = lines.flatMap(({ plan, count }) => Array.from({ length: count }, () => plan));
     const numbers = await this.takeNumbers(plans.length);
@@ -137,6 +147,7 @@ export class InvestingService {
           planVersion: plan.version,
           amountPesewas: plan.amountPesewas,
           cycleName: cycle.name,
+          returnBasisPoints: returnsVisible ? plan.returnBasisPoints : null,
           terms: plan.terms,
           riskNotice: plan.riskNotice,
           signedAt,
@@ -156,6 +167,9 @@ export class InvestingService {
           const now = await this.check(db, user, order);
           if (now.cycle.id !== cycle.id) {
             throw conflict('cycle_changed', 'The cycle has changed. Start again.');
+          }
+          if (now.returnsVisible !== returnsVisible) {
+            throw conflict('plan_changed', 'The plans have just changed. Read them again.');
           }
           await this.codes.consume(db, challenge.id);
 
@@ -245,7 +259,13 @@ export class InvestingService {
     );
     const problem = limitProblem(await this.limits.of(db, profile, cycle), totalPesewas);
     if (problem) throw conflict(problem.code, problem.message);
-    return { profile, cycle, lines, totalPesewas };
+    return {
+      profile,
+      cycle,
+      lines,
+      totalPesewas,
+      returnsVisible: await this.plans.returnsVisible(db),
+    };
   }
 
   private async takeNumbers(count: number): Promise<number[]> {

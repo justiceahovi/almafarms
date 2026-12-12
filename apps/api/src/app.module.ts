@@ -9,6 +9,7 @@ import { FundingModule } from './funding/funding.module.js';
 import { InvestingModule } from './investing/investing.module.js';
 import { HealthModule } from './health/health.module.js';
 import { KycModule } from './kyc/kyc.module.js';
+import { PayoutModule } from './payouts/payout.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { QueueModule } from './queue/queue.module.js';
 import { ReportModule } from './reports/report.module.js';
@@ -24,6 +25,7 @@ import { SupportModule } from './support/support.module.js';
     KycModule,
     FundingModule,
     InvestingModule,
+    PayoutModule,
     ReportModule,
     SupportModule,
     HealthModule,

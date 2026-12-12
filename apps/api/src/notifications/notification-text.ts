@@ -1,8 +1,11 @@
 import { type NotificationKind, formatGhs } from '@almafarms/shared';
 
 export type Payload = Partial<
-  Record<'reason' | 'depositReference' | 'investment' | 'subject' | 'cycle' | 'closesOn', string> &
-    Record<'amountPesewas' | 'balancePesewas' | 'count', number>
+  Record<
+    'reason' | 'depositReference' | 'account' | 'investment' | 'subject' | 'cycle' | 'closesOn',
+    string
+  > &
+    Record<'amountPesewas' | 'balancePesewas' | 'capitalPesewas' | 'count', number>
 >;
 
 interface Text {
@@ -68,6 +71,28 @@ const TEXT: Record<NotificationKind, (payload: Payload) => Text> = {
     body: `The last day to invest is ${formatDay(closesOn)}. Your balance is ${formatGhs(balancePesewas)}.`,
     outside: `The last day to invest is ${formatDay(closesOn)}.`,
   }),
+  earnings_paid: ({ cycle = '', capitalPesewas = 0, amountPesewas = 0, balancePesewas = 0 }) => ({
+    title: `${cycle} has ended`,
+    body: `You got back ${formatGhs(capitalPesewas)} and earned ${formatGhs(amountPesewas)}. Your balance is ${formatGhs(balancePesewas)}.`,
+  }),
+  payout_sent: ({ amountPesewas = 0, account = '' }) => ({
+    title: 'We have paid you',
+    body: `${formatGhs(amountPesewas)} was sent to ${account}.`,
+  }),
+  payout_account_added: ({ account = '' }) => ({
+    title: 'New payout account',
+    body: `You asked us to pay you on ${account}. We check it first. If this was not you, change your password and write to us.`,
+    outside:
+      'Someone asked us to pay you on a new account. If this was not you, change your password and write to us in the app.',
+  }),
+  payout_account_verified: ({ account = '' }) => ({
+    title: 'Your payout account is ready',
+    body: `From now on we pay you on ${account}.`,
+  }),
+  payout_account_rejected: ({ reason = '' }) => ({
+    title: 'We could not accept your payout account',
+    body: reason,
+  }),
 };
 
 export function textOf(kind: string, payload: unknown): Required<Text> {
@@ -83,4 +108,9 @@ export const EMAILED: ReadonlySet<NotificationKind> = new Set<NotificationKind>(
   'investment_made',
   'investment_cancelled',
   'support_reply',
+  'earnings_paid',
+  'payout_sent',
+  'payout_account_added',
+  'payout_account_verified',
+  'payout_account_rejected',
 ]);

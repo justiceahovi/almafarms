@@ -27,10 +27,8 @@ export class DashboardService {
       async (db) => {
         const [money] = await db.$queryRaw<{ pesewas: bigint; investors: number }[]>`
           SELECT coalesce(sum(balance), 0)::bigint AS pesewas, count(*)::int AS investors
-          FROM (
-            SELECT sum(amount_pesewas) AS balance FROM ledger_entries
-            GROUP BY investor_id HAVING sum(amount_pesewas) > 0
-          ) balances`;
+          FROM (SELECT available_pesewas(id) AS balance FROM users WHERE role = 'investor') people
+          WHERE balance > 0`;
         return {
           cycle: await this.cycle(db),
           uninvested: { pesewas: Number(money?.pesewas ?? 0), investors: money?.investors ?? 0 },
@@ -41,6 +39,9 @@ export class DashboardService {
             cancellations: await db.investmentCancellation.count({
               where: { status: 'requested' },
             }),
+            payouts: await db.payout.count({ where: { status: 'recorded' } }),
+            payoutAccounts: await db.payoutAccount.count({ where: { status: 'pending' } }),
+            earnings: await db.earningRun.count({ where: { status: 'calculated' } }),
             tickets: await db.supportTicket.count({ where: { status: 'open' } }),
           },
         };
@@ -60,11 +61,11 @@ export class DashboardService {
       SELECT v.plan_id AS "planId", count(DISTINCT i.investor_id)::int AS investors,
         count(*)::int AS investments, sum(i.amount_pesewas)::bigint AS "amountPesewas"
       FROM investments i JOIN plan_versions v ON v.id = i.plan_version_id
-      WHERE i.cycle_id = ${cycle.id}::uuid AND i.status = 'active'
+      WHERE i.cycle_id = ${cycle.id}::uuid AND i.status <> 'cancelled'
       GROUP BY v.plan_id`;
     // One person can be in several plans, so the plans' numbers cannot be added up.
     const investors = await db.user.count({
-      where: { investments: { some: { cycleId: cycle.id, status: 'active' } } },
+      where: { investments: { some: { cycleId: cycle.id, status: { not: 'cancelled' } } } },
     });
     const byPlan = new Map(rows.map((row) => [row.planId, row]));
     const plans = (await this.plans.list(db))

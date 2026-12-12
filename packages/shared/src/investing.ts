@@ -80,7 +80,7 @@ export function limitProblem(
   return null;
 }
 
-export const INVESTMENT_STATUSES = ['active', 'cancelled'] as const;
+export const INVESTMENT_STATUSES = ['active', 'matured', 'cancelled'] as const;
 export type InvestmentStatus = (typeof INVESTMENT_STATUSES)[number];
 
 export interface OfferedPlan {
@@ -88,6 +88,8 @@ export interface OfferedPlan {
   version: number;
   name: string;
   amountPesewas: number;
+  /** Null until staff show returns in the app, or while this plan has none. */
+  returnBasisPoints: number | null;
 }
 /** A plan with everything that is signed. */
 export interface PlanTerms extends OfferedPlan {
@@ -192,6 +194,9 @@ export interface Dashboard {
     deposits: number;
     unmatched: number;
     cancellations: number;
+    payouts: number;
+    payoutAccounts: number;
+    earnings: number;
     tickets: number;
   };
 }
