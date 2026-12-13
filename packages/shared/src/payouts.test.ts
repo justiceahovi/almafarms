@@ -6,6 +6,7 @@ import {
   parseRate,
   payoutAccountSchema,
 } from './payouts.js';
+import { growthOn } from './investing.js';
 
 describe('rates', () => {
   it('reads and writes percentages without rounding', () => {
@@ -43,5 +44,29 @@ describe('payout accounts', () => {
     expect(maskedAccount({ provider: 'GCB Bank', number: '1234567890' })).toBe(
       'GCB Bank ending in 7890',
     );
+  });
+});
+
+describe('daily growth', () => {
+  const growth = { rateBasisPoints: 1_250, startsOn: '2026-12-01', endsOn: '2027-03-30' };
+  const on = (day: string) => growthOn(1_000_000, growth, day);
+
+  it('counts the first and the last day, and reaches the whole return on the last', () => {
+    expect(on('2026-12-01')).toMatchObject({ day: 1, days: 120, earnedPesewas: 1_041 });
+    expect(on('2027-03-30')).toMatchObject({ day: 120, earnedPesewas: 125_000 });
+    expect(on('2027-03-30').todayPesewas).toBe(1_042);
+  });
+
+  it('earns nothing before it starts or after it ends', () => {
+    expect(on('2026-11-30')).toMatchObject({ day: 0, earnedPesewas: 0, todayPesewas: 0 });
+    expect(on('2027-06-01')).toMatchObject({ earnedPesewas: 125_000, todayPesewas: 0 });
+  });
+
+  it('never shows more than the sum of the days', () => {
+    let sum = 0;
+    for (let day = Date.parse('2026-12-01'); day <= Date.parse('2027-03-30'); day += 86_400_000) {
+      sum += on(new Date(day).toISOString().slice(0, 10)).todayPesewas;
+    }
+    expect(sum).toBe(125_000);
   });
 });

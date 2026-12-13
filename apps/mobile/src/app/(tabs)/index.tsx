@@ -1,5 +1,6 @@
 import { Badge } from '@/components/badge';
 import { BalanceCard } from '@/components/balance-card';
+import { EarningsCard } from '@/components/earnings-card';
 import { Icon } from '@/components/icon';
 import { LoadState } from '@/components/load-state';
 import { PlanRow } from '@/components/plan-row';
@@ -71,6 +72,15 @@ export default function HomeScreen() {
       {funding && (funding.depositReference ?? funding.history.length > 0) && (
         <>
           <BalanceCard funding={funding} hidden={hidden} onHide={setHidden} />
+          {investing && (
+            <EarningsCard
+              investments={investing.investments}
+              hidden={hidden}
+              onPress={() => {
+                router.push('/portfolio');
+              }}
+            />
+          )}
           <View style={styles.buttons}>
             {investing?.limits && (
               <View style={styles.fill}>

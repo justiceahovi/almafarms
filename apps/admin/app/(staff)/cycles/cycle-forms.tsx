@@ -35,7 +35,10 @@ export function CycleCard({ cycle }: { cycle: Cycle }) {
           <h2>{cycle.name}</h2>
           <p className="muted">
             {formatDay(cycle.opensOn)} to {formatDay(cycle.closesOn)}, target{' '}
-            {formatGhs(cycle.targetPesewas)}
+            {formatGhs(cycle.targetPesewas)}.{' '}
+            {cycle.endsOn
+              ? `Expected to end on ${formatDay(cycle.endsOn)}.`
+              : 'No end date yet, so investors do not see their earnings grow.'}
           </p>
         </div>
         <div className="actions">
@@ -115,6 +118,10 @@ function CycleForm({ cycle, button }: { cycle: Cycle | null; button: string }) {
         <label className="field">
           Last day to invest
           <input name="closesOn" type="date" defaultValue={cycle?.closesOn} required />
+        </label>
+        <label className="field">
+          Expected end, when investors are paid
+          <input name="endsOn" type="date" defaultValue={cycle?.endsOn ?? ''} />
         </label>
         <label className="field">
           Target in GHS

@@ -362,6 +362,8 @@ model Cycle {
   /// First and last day on which people can invest, in Ghana time.
   opensOn       DateTime    @map("opens_on") @db.Date
   closesOn      DateTime    @map("closes_on") @db.Date
+  /// Expected end, when investors are paid. Earnings in the app build up until then.
+  endsOn        DateTime?   @map("ends_on") @db.Date
   targetPesewas BigInt      @map("target_pesewas")
   status        CycleStatus @default(draft)
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)

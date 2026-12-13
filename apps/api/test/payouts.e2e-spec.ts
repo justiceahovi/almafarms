@@ -297,6 +297,38 @@ describe('the return of a plan', () => {
     expect(await seen()).toBeNull();
     await setRate('Starter', 0, 400);
   });
+
+  it('grows day by day for investors once it is shown and the cycle has an end date', async () => {
+    const cycle = await openCycle();
+    await setRate('Starter', 1000);
+    const ama = await funded(35_000);
+    await invest(ama, { Starter: 1, Growth: 1 });
+    const growth = async () =>
+      (await call<Investing>(ama, 'get', 'me/investing')).investments.map((item) => item.growth);
+    await call(admin, 'post', 'admin/returns', { visible: true }, 204);
+    // No end date yet.
+    expect(await growth()).toEqual([null, null]);
+
+    const dates = { name: cycle.name, opensOn: cycle.opensOn, closesOn: cycle.closesOn };
+    const edit = (endsOn: string, status = 200) =>
+      call(
+        admin,
+        'patch',
+        `admin/cycles/${cycle.id}`,
+        { ...dates, targetPesewas: cycle.targetPesewas, endsOn },
+        status,
+      );
+    await edit(cycle.closesOn, 400);
+    await edit('2100-06-30');
+    // Newest first. Growth was signed without a rate, so it shows nothing until Finance enters one.
+    expect(await growth()).toEqual([
+      null,
+      { rateBasisPoints: 1000, startsOn: today(), endsOn: '2100-06-30' },
+    ]);
+    await call(admin, 'post', 'admin/returns', { visible: false }, 204);
+    expect(await growth()).toEqual([null, null]);
+    await setStatus(cycle, 'closed');
+  });
 });
 
 describe('payout accounts', () => {

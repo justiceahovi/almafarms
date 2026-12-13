@@ -1,6 +1,14 @@
 import type { Investment, InvestmentLimits } from '@almafarms/shared';
 import { expect, it } from 'vitest';
-import { byCycle, heldPlans, orderTotal, planFit, returnText, totalInvested } from './invest';
+import {
+  byCycle,
+  earningsToday,
+  heldPlans,
+  orderTotal,
+  planFit,
+  returnText,
+  totalInvested,
+} from './invest';
 
 const investment = (change: Partial<Investment>): Investment => ({
   id: 'one',
@@ -11,6 +19,7 @@ const investment = (change: Partial<Investment>): Investment => ({
   amountPesewas: 1_000,
   status: 'active',
   signedAt: '2026-12-12T12:00:00Z',
+  growth: null,
   ...change,
 });
 const investments = [
@@ -40,6 +49,23 @@ it('adds up an order with the same plan more than once', () => {
   ];
   expect(orderTotal(plans, { starter: 2, growth: 1 })).toBe(4_500);
   expect(orderTotal(plans, {})).toBe(0);
+});
+
+it('adds up what all running investments earn, and nothing for the others', () => {
+  const growth = { rateBasisPoints: 1_000, startsOn: '2026-12-01', endsOn: '2026-12-10' };
+  const running = [
+    investment({ amountPesewas: 100_000, growth }),
+    investment({ amountPesewas: 50_000, growth: { ...growth, endsOn: '2026-12-05' } }),
+    investment({}),
+  ];
+  expect(earningsToday(running, '2026-12-03')).toEqual({
+    count: 2,
+    earnedPesewas: 3_000 + 3_000,
+    todayPesewas: 1_000 + 1_000,
+    totalPesewas: 15_000,
+    endsOn: '2026-12-10',
+  });
+  expect(earningsToday([investment({})], '2026-12-03')).toBeNull();
 });
 
 it('says nothing about a return that is not shown', () => {

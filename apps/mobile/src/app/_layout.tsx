@@ -76,6 +76,7 @@ function RootLayout() {
           <Stack.Screen name="change-password" />
           <Stack.Screen name="deposit" />
           <Stack.Screen name="invest" />
+          <Stack.Screen name="investment/[id]" />
           <Stack.Screen name="notifications" />
           <Stack.Screen name="payout-account" />
           <Stack.Screen name="payouts" />

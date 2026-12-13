@@ -102,6 +102,7 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 - [x] 2026-12-12: Admin: compute and approve earnings (tried in a browser)
 - [x] 2026-12-12: Admin: record and approve payouts (tried in a browser)
 - [x] 2026-12-12: App: earnings statements and payout history (tried in a browser)
+- [x] 2026-12-13: App: daily earnings on Home, Portfolio and a page for each investment, with a chart, today's amount and days left. Cycles have an expected end date for it (tried in a browser)
 - [ ] Cycle close handling for uninvested balance. Both ways work since 2026-12-12: Finance can pay it out, or it stays for the next cycle. Which one is the rule needs the board
 
 ## Phase 7: Hardening and app store launch
@@ -170,3 +171,4 @@ Tracks the build against [BUILD_ORDER.md](BUILD_ORDER.md). Tick items as they ar
 | 2026-12-12 | A payout account needs a code from the investor's phone and a check by Finance or a super admin. Until a new one is approved, payments go to the old one. |
 | 2026-12-12 | Not built: an export for Finance, investors asking for a payment themselves, and payments during a cycle. Finance sees everyone with a balance under Payouts. |
 | 2026-12-12 | Only Operations sees and answers support questions. Investors see answers as from Almafarms, staff see who wrote them. Someone who writes back reopens the question. |
+| 2026-12-13 | Daily earnings in the app are an estimate: the return of the plan, spread evenly from signing to the cycle's expected end and rounded down. Shown only while returns are shown and the cycle has an end date. The payment itself is what Finance calculates and approves. |

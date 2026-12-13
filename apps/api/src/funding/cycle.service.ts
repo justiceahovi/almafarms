@@ -15,14 +15,16 @@ const toView = (cycle: Cycle): CycleView => ({
   name: cycle.name,
   opensOn: toDay(cycle.opensOn),
   closesOn: toDay(cycle.closesOn),
+  endsOn: cycle.endsOn && toDay(cycle.endsOn),
   targetPesewas: Number(cycle.targetPesewas),
   status: cycle.status,
 });
 
-const toLog = ({ name, opensOn, closesOn, targetPesewas }: CycleView) => ({
+const toLog = ({ name, opensOn, closesOn, endsOn, targetPesewas }: CycleView) => ({
   name,
   opensOn,
   closesOn,
+  endsOn,
   targetPesewas,
 });
 
@@ -156,5 +158,6 @@ const toData = (input: z.output<typeof cycleSchema>) => ({
   name: input.name,
   opensOn: new Date(input.opensOn),
   closesOn: new Date(input.closesOn),
+  endsOn: input.endsOn === null ? null : new Date(input.endsOn),
   targetPesewas: BigInt(input.targetPesewas),
 });

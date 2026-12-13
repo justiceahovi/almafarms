@@ -5,7 +5,7 @@ import type {
   OfferedPlan,
   PlanTerms,
 } from '@almafarms/shared';
-import { formatRate, limitProblem, personalRoom } from '@almafarms/shared';
+import { formatRate, growthOn, limitProblem, personalRoom, today } from '@almafarms/shared';
 
 /** How many of each plan, by its id. */
 export type Counts = Record<string, number>;
@@ -64,6 +64,23 @@ export function heldPlans(investments: Investment[]) {
 /** Investments under the cycle they were made in, newest cycle first. */
 export const byCycle = (investments: Investment[]): [string, Investment[]][] =>
   groupBy(investments, 'cycleName');
+
+/** What all running investments have earned so far, and today. Null when none shows growth. */
+export function earningsToday(investments: Investment[], day = today()) {
+  const growing = investments.filter(({ growth }) => growth);
+  if (growing.length === 0) return null;
+  const sum = { count: growing.length, earnedPesewas: 0, todayPesewas: 0, totalPesewas: 0 };
+  let endsOn = '';
+  for (const { amountPesewas, growth } of growing) {
+    if (!growth) continue;
+    const now = growthOn(amountPesewas, growth, day);
+    sum.earnedPesewas += now.earnedPesewas;
+    sum.todayPesewas += now.todayPesewas;
+    sum.totalPesewas += now.totalPesewas;
+    if (growth.endsOn > endsOn) endsOn = growth.endsOn;
+  }
+  return { ...sum, endsOn };
+}
 
 /** How far the cycle is, as a whole percentage. Only 100 when it is really full. */
 export const raisedPercent = ({ raisedPesewas, targetPesewas }: NonNullable<Investing['cycle']>) =>

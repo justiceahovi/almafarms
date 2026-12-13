@@ -22,10 +22,16 @@ export const cycleSchema = z
     opensOn: dateSchema,
     closesOn: dateSchema,
     targetPesewas: amountSchema,
+    /** When the cycle is expected to end and investors are paid. Earnings build up until then. */
+    endsOn: dateSchema.nullable().default(null),
   })
   .refine(({ opensOn, closesOn }) => closesOn > opensOn, {
     path: ['closesOn'],
     message: 'Choose a closing date after the opening date',
+  })
+  .refine(({ closesOn, endsOn }) => endsOn === null || endsOn > closesOn, {
+    path: ['endsOn'],
+    message: 'Choose an end date after the last day to invest',
   });
 export const cycleStatusSchema = z.object({ status: z.enum(['open', 'closed']) });
 
@@ -34,6 +40,8 @@ export interface Cycle {
   name: string;
   opensOn: string;
   closesOn: string;
+  /** Expected end. Null until a super admin sets it. */
+  endsOn: string | null;
   targetPesewas: number;
   status: CycleStatus;
 }

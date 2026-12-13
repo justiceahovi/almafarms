@@ -13,6 +13,7 @@ import {
 } from '@almafarms/shared';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { toDay } from '../funding/cycle.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CodeService, codeExpired } from '../auth/code.service.js';
 import { AppError, conflict, notFound } from '../common/errors.js';
@@ -32,9 +33,22 @@ const pendingOrderSchema = orderSchema.extend({ userId: z.uuid() });
 
 export const withPlan = { planVersion: true, cycle: true } as const;
 
-export const toInvestment = (
-  row: Prisma.InvestmentGetPayload<{ include: typeof withPlan }>,
-): InvestmentView => ({
+type InvestmentRow = Prisma.InvestmentGetPayload<{ include: typeof withPlan }>;
+
+/** Only what was signed counts, and only while the investment runs. */
+function growthOf({
+  status,
+  signedAt,
+  planVersion,
+  cycle,
+}: InvestmentRow): InvestmentView['growth'] {
+  const rateBasisPoints = planVersion.returnBasisPoints;
+  if (status !== 'active' || rateBasisPoints === null || !cycle.endsOn) return null;
+  return { rateBasisPoints, startsOn: toDay(signedAt), endsOn: toDay(cycle.endsOn) };
+}
+
+/** Staff and investors see the same, except that investors see growth only once returns are shown. */
+export const toInvestment = (row: InvestmentRow, returnsVisible = false): InvestmentView => ({
   id: row.id,
   number: row.number,
   planId: row.planVersion.planId,
@@ -43,6 +57,7 @@ export const toInvestment = (
   amountPesewas: Number(row.amountPesewas),
   status: row.status,
   signedAt: row.signedAt.toISOString(),
+  growth: returnsVisible ? growthOf(row) : null,
 });
 
 const toOffer =
@@ -80,6 +95,7 @@ export class InvestingService {
           orderBy: { id: 'desc' },
           include: withPlan,
         });
+        const visible = await this.plans.returnsVisible(db);
         return {
           fullName: profile?.fullName ?? null,
           cycle: cycle && {
@@ -89,11 +105,9 @@ export class InvestingService {
             targetPesewas: cycle.targetPesewas,
             raisedPesewas: await this.cycles.raised(db, cycle.id),
           },
-          plans: (await this.plans.list(db))
-            .filter(({ active }) => active)
-            .map(toOffer(await this.plans.returnsVisible(db))),
+          plans: (await this.plans.list(db)).filter(({ active }) => active).map(toOffer(visible)),
           limits: profile && cycle && (await this.limits.of(db, profile, cycle)),
-          investments: rows.map(toInvestment),
+          investments: rows.map((row) => toInvestment(row, visible)),
         };
       },
       { isolationLevel: 'RepeatableRead' },

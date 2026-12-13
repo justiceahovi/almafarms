@@ -1,4 +1,5 @@
 import { formatDay } from '@/lib/input';
+import { growthOn, today } from '@almafarms/shared';
 import { type Investment, formatGhs, investmentNumber } from '@almafarms/shared';
 import type { Tone } from '@/lib/kyc';
 import { Badge } from './badge';
@@ -18,13 +19,20 @@ interface InvestmentRowsProps {
 
 export function InvestmentRows({ investments, hidden, onPress }: InvestmentRowsProps) {
   return investments.map((investment) => {
-    const { id, number, planName, amountPesewas, status, signedAt } = investment;
+    const { id, number, planName, amountPesewas, status, signedAt, growth } = investment;
     const { label, tone } = STATUS[status];
     return (
       <PlanRow
         key={id}
         title={hidden ? planName : `${planName}\n${formatGhs(amountPesewas)}`}
-        detail={`${investmentNumber(number)}, ${formatDay(signedAt)}`}
+        detail={[
+          `${investmentNumber(number)}, ${formatDay(signedAt)}`,
+          growth &&
+            !hidden &&
+            `+${formatGhs(growthOn(amountPesewas, growth, today()).todayPesewas)} today`,
+        ]
+          .filter(Boolean)
+          .join('\n')}
         unitPesewas={amountPesewas}
         status={label}
         onPress={

@@ -31,7 +31,7 @@ const withInvestor = {
 const toItem = (
   row: Prisma.InvestmentGetPayload<{ include: typeof withInvestor }>,
 ): InvestmentItem => ({
-  ...toInvestment(row),
+  ...toInvestment(row, true),
   investor: toInvestor(row.investor),
   cancelling: row.cancellations.some(({ status }) => status === 'requested'),
 });

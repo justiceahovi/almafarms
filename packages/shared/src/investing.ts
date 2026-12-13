@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Cycle, InvestorSummary, StaffFile } from './funding.js';
 import { formatGhs } from './money.js';
+import { earningsOn } from './payouts.js';
 
 /** A single order stays small enough to make its agreements while the person waits. */
 export const MAX_INVESTMENTS_PER_ORDER = 20;
@@ -106,6 +107,47 @@ export interface Investment {
   amountPesewas: number;
   status: InvestmentStatus;
   signedAt: string;
+  /** How the return builds up. Null while returns are hidden, or without a rate or an end date. */
+  growth: Growth | null;
+}
+
+export interface Growth {
+  rateBasisPoints: number;
+  /** The day it was signed. */
+  startsOn: string;
+  /** The expected end of the cycle, when it is paid. */
+  endsOn: string;
+}
+
+export interface GrowthToday {
+  /** The whole return, reached on the last day. */
+  totalPesewas: number;
+  earnedPesewas: number;
+  todayPesewas: number;
+  /** Days counted so far, out of `days`. Both the first and the last day count. */
+  day: number;
+  days: number;
+}
+
+const dayNumber = (day: string): number => Math.round(Date.parse(day) / 86_400_000);
+
+/**
+ * The return builds up evenly, a little every day from signing to the end of the cycle. Rounded
+ * down, so what is shown is never more than what is paid. Staff calculate the real payment.
+ */
+export function growthOn(amountPesewas: number, growth: Growth, day: string): GrowthToday {
+  const totalPesewas = earningsOn(amountPesewas, growth.rateBasisPoints);
+  const days = Math.max(dayNumber(growth.endsOn) - dayNumber(growth.startsOn) + 1, 1);
+  const counted = (n: number) => Math.min(Math.max(n, 0), days);
+  const earned = (n: number) => Number((BigInt(totalPesewas) * BigInt(counted(n))) / BigInt(days));
+  const done = dayNumber(day) - dayNumber(growth.startsOn) + 1;
+  return {
+    totalPesewas,
+    earnedPesewas: earned(done),
+    todayPesewas: earned(done) - earned(done - 1),
+    day: counted(done),
+    days,
+  };
 }
 
 export interface Investing {

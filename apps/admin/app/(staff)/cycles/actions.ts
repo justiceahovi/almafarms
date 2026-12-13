@@ -11,6 +11,7 @@ export async function saveCycle(id: string | null, form: FormData): Promise<Acti
     name: form.get('name'),
     opensOn: form.get('opensOn'),
     closesOn: form.get('closesOn'),
+    endsOn: form.get('endsOn') || null,
     targetPesewas: parsePesewas(typeof target === 'string' ? target : ''),
   });
   if (!input.success) return { error: input.error.issues[0]?.message ?? 'Check the form' };
