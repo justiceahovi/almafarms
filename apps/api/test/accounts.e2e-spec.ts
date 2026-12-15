@@ -79,7 +79,6 @@ function newPerson() {
     phone: `0245${String(n).padStart(6, '0')}`,
     email: `investor${n}@example.com`,
     password: PASSWORD,
-    acceptTerms: true,
   };
 }
 
@@ -110,10 +109,20 @@ describe('investor accounts', () => {
     expect(user.termsAcceptedAt).toBeInstanceOf(Date);
     const entry = await prisma.auditLog.findFirstOrThrow({ where: { entityId: user.id } });
     expect(entry).toMatchObject({ action: 'auth.signed_up', actorId: user.id });
+    expect(entry.after).toMatchObject({ termsVersion: 'draft-1', termsAcceptance: 'continuation' });
     expect(entry.ip).toBeTruthy();
     expect(await prisma.codeChallenge.count({ where: { NOT: { consumedAt: null } } })).toBe(1);
     const challenge = await prisma.codeChallenge.findFirstOrThrow();
     expect(challenge.payload).toBeNull();
+  });
+
+  it('keeps explicit acceptance distinct for clients with a checkbox', async () => {
+    const person = { ...newPerson(), acceptTerms: true };
+    const { tokens } = await register(person);
+    const entry = await prisma.auditLog.findFirstOrThrow({
+      where: { entityId: tokens.account.id },
+    });
+    expect(entry.after).toMatchObject({ termsAcceptance: 'explicit' });
   });
 
   it('refuses bad details and says which field', async () => {
@@ -165,11 +174,19 @@ describe('investor accounts', () => {
     }
   });
 
-  it('signs in, answers the same for a wrong password and an unknown phone', async () => {
+  it('normalizes email and answers the same for a wrong password and an unknown email', async () => {
     const { person, tokens } = await register();
-    await post('auth/sign-in', person);
-    const bad = await post('auth/sign-in', { phone: person.phone, password: 'x' }, 401);
-    const unknown = await post('auth/sign-in', { phone: '0200000000', password: 'x' }, 401);
+    const session = await post<SessionTokens>('auth/sign-in', {
+      email: ` ${person.email.toUpperCase()} `,
+      password: PASSWORD,
+    });
+    expect(session.account.id).toBe(tokens.account.id);
+    const bad = await post('auth/sign-in', { email: person.email, password: 'x' }, 401);
+    const unknown = await post(
+      'auth/sign-in',
+      { email: 'unknown@example.com', password: 'x' },
+      401,
+    );
     expect(bad).toEqual(unknown);
     expect(await actions(tokens.account.id)).toEqual([
       'auth.signed_up',
@@ -178,11 +195,27 @@ describe('investor accounts', () => {
     ]);
   });
 
-  it('limits password guesses and codes per phone', async () => {
+  it('requires an email for sign-in', async () => {
     const { person } = await register();
-    const guess = { phone: person.phone, password: 'x' };
+    await post('auth/sign-in', { phone: person.phone, password: PASSWORD }, 400);
+  });
+
+  it('limits sign-in by email and verification codes by phone', async () => {
+    const { person } = await register();
+    const guess = { email: person.email, password: 'x' };
     for (let i = 0; i < 10; i++) await post('auth/sign-in', guess, 401);
-    await post('auth/sign-in', { ...guess, password: PASSWORD }, 429);
+    await post('auth/sign-in', { email: person.email.toUpperCase(), password: PASSWORD }, 429);
+    const reset = await post<CodeSent>('auth/password-reset', { phone: person.phone });
+    await post(
+      'auth/password-reset/confirm',
+      {
+        challengeId: reset.challengeId,
+        code: reset.devCode,
+        password: NEW_PASSWORD,
+      },
+      204,
+    );
+    await post('auth/sign-in', { email: person.email, password: NEW_PASSWORD });
 
     const other = newPerson();
     for (let i = 0; i < 4; i++) await post('auth/sign-up', other);
@@ -287,6 +320,10 @@ describe('staff', () => {
     await expect(
       app.get(StaffService).inviteFirstAdmin('Someone', 'else@example.com'),
     ).rejects.toThrow(/already/);
+  });
+
+  it('keeps staff accounts out of investor sign-in', async () => {
+    await post('auth/sign-in', { email: root.account.email, password: PASSWORD }, 401);
   });
 
   it('signs in with a password and a code, and never with one alone', async () => {

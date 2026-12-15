@@ -22,10 +22,11 @@ describe('newPasswordSchema', () => {
     expect(newPasswordSchema.safeParse('yam harvest in kumasi').success).toBe(true));
 });
 
-it('needs the terms to be accepted', () => {
+it('allows sign-up by continuing or explicit acceptance, but rejects a refusal', () => {
   const form = { phone: '0245550142', email: 'A@B.com ', password: 'yam harvest in kumasi' };
   expect(signUpSchema.safeParse({ ...form, acceptTerms: false }).success).toBe(false);
-  expect(signUpSchema.parse({ ...form, acceptTerms: true })).toMatchObject({
+  expect(signUpSchema.safeParse({ ...form, acceptTerms: true }).success).toBe(true);
+  expect(signUpSchema.parse(form)).toMatchObject({
     phone: '+233245550142',
     email: 'a@b.com',
   });

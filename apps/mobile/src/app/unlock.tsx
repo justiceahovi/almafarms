@@ -24,7 +24,7 @@ export default function UnlockScreen() {
   return (
     <Screen header={<View style={{ height: top + 24 }} />}>
       <Title>Welcome back</Title>
-      <Body muted>{`Enter the password for ${account?.phone ?? 'your account'}.`}</Body>
+      <Body muted>{`Enter the password for ${account?.email ?? 'your account'}.`}</Body>
       <Field
         label="Password"
         value={password}

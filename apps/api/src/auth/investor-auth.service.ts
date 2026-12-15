@@ -23,6 +23,8 @@ const pendingSignUpSchema = z.object({
   passwordHash: z.string(),
   termsVersion: z.string(),
   termsAcceptedAt: z.coerce.date(),
+  // Pending codes issued before the change required explicit acceptance.
+  termsAcceptance: z.enum(['explicit', 'continuation']).default('explicit'),
 });
 
 @Injectable()
@@ -47,6 +49,7 @@ export class InvestorAuthService {
         passwordHash: await this.crypto.hashPassword(input.password),
         termsVersion: z.string().parse(terms.value),
         termsAcceptedAt: new Date().toISOString(),
+        termsAcceptance: input.acceptTerms ? 'explicit' : 'continuation',
       },
     });
   }
@@ -54,7 +57,7 @@ export class InvestorAuthService {
   /** Says whether the account exists only here, to someone who has proved the phone is theirs. */
   async verifySignUp(input: z.output<typeof verifyCodeSchema>): Promise<SessionTokens> {
     const challenge = await this.codes.verify(input.challengeId, 'sign_up', input.code);
-    const pending = pendingSignUpSchema.parse(challenge.payload);
+    const { termsAcceptance, ...pending } = pendingSignUpSchema.parse(challenge.payload);
     try {
       return await this.prisma.$transaction(async (db) => {
         await this.codes.consume(db, challenge.id);
@@ -66,7 +69,7 @@ export class InvestorAuthService {
           entity: 'user',
           entityId: user.id,
           actorId: user.id,
-          after: { role: user.role, termsVersion: pending.termsVersion },
+          after: { role: user.role, termsVersion: pending.termsVersion, termsAcceptance },
         });
         return this.sessions.create(db, user);
       });
@@ -82,10 +85,12 @@ export class InvestorAuthService {
   }
 
   async signIn(input: z.output<typeof investorSignInSchema>): Promise<SessionTokens> {
-    const limit = `sign-in:${input.phone}`;
+    const limit = `investor-sign-in:${input.email}`;
     await this.limits.hit(limit, 10, 15 * 60);
 
-    const user = await this.prisma.user.findUnique({ where: { phone: input.phone } });
+    const user = await this.prisma.user.findUnique({
+      where: { email: input.email, role: 'investor' },
+    });
     const matches = await this.crypto.verifyPassword(user?.passwordHash, input.password);
     if (!user || !matches) {
       await this.audit.record(this.prisma, {
@@ -93,7 +98,7 @@ export class InvestorAuthService {
         entity: 'user',
         entityId: user?.id ?? null,
       });
-      throw unauthorized('wrong_credentials', 'The phone number or password is not right');
+      throw unauthorized('wrong_credentials', 'The email or password is not right');
     }
     if (user.status !== 'active') {
       throw new AppError(
@@ -126,7 +131,7 @@ export class InvestorAuthService {
   async resetPassword(input: z.output<typeof passwordResetSchema>): Promise<void> {
     const challenge = await this.codes.verify(input.challengeId, 'password_reset', input.code);
     const passwordHash = await this.crypto.hashPassword(input.password);
-    await this.prisma.$transaction(async (db) => {
+    const email = await this.prisma.$transaction(async (db) => {
       await this.codes.consume(db, challenge.id);
       const user = await db.user.update({
         where: { phone: challenge.phone, status: 'active' },
@@ -140,8 +145,9 @@ export class InvestorAuthService {
         actorId: user.id,
         after: { sessionsEnded },
       });
+      return user.email;
     });
-    await this.limits.clear(`sign-in:${challenge.phone}`);
+    await this.limits.clear(`investor-sign-in:${email}`);
   }
 
   /** For investors and staff. Keeps this device signed in and ends all others. */

@@ -77,11 +77,12 @@ export const signUpSchema = z.object({
   phone: phoneSchema,
   email: emailSchema,
   password: newPasswordSchema,
-  acceptTerms: z.literal(true, 'Accept the terms to continue'),
+  // New clients show the notice at submission. Still reject an explicit refusal from older clients.
+  acceptTerms: z.literal(true, 'Accept the terms to continue').optional(),
 });
 export const verifyCodeSchema = z.object({ challengeId: z.uuid(), code: codeSchema });
 export const investorSignInSchema = z.object({
-  phone: phoneSchema,
+  email: emailSchema,
   password: existingPasswordSchema,
 });
 export const refreshSchema = z.object({ refreshToken: opaqueTokenSchema });

@@ -1,150 +1,159 @@
-import { CodeNotes } from '@/components/code-notes';
-import { Body, Button, Checkbox, CodeField, Field, Notice, Screen, Title } from '@/components/ui';
-import { offerBiometrics } from '@/lib/biometrics';
-import { session } from '@/lib/session';
-import { fonts, navy } from '@/lib/theme';
-import { check, useSubmit } from '@/lib/use-submit';
-import {
-  type CodeSent,
-  type SessionTokens,
-  signUpSchema,
-  verifyCodeSchema,
-} from '@almafarms/shared';
+import { Icon } from '@/components/icon';
+import { fonts } from '@/lib/theme';
+import logo from '@assets/images/almafarms.png';
+import farm from '@assets/images/welcome-farm.png';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function WelcomeScreen() {
   const router = useRouter();
-  const { busy, error, fields, submit } = useSubmit();
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [accepted, setAccepted] = useState(false);
-  const [sent, setSent] = useState<CodeSent | null>(null);
-  const [code, setCode] = useState('');
-
-  const sendCode = () =>
-    submit(async () => {
-      const acceptTerms = accepted as true;
-      const body = check(signUpSchema, { phone, email, password, acceptTerms });
-      setSent(await session.send<CodeSent>('auth/sign-up', { body }));
-      setCode('');
-    });
-
-  const verify = (challengeId: string) =>
-    submit(async () => {
-      const body = check(verifyCodeSchema, { challengeId, code });
-      await session.start(await session.send<SessionTokens>('auth/sign-up/verify', { body }));
-      void offerBiometrics();
-    });
-
-  if (sent) {
-    return (
-      <Screen header={<Banner />}>
-        <Title>Enter your code</Title>
-        <CodeNotes sent={sent} phone={phone} certain />
-        <CodeField value={code} onChangeText={setCode} error={fields.code} autoFocus />
-        {error && <Notice tone="bad">{error}</Notice>}
-        <Button
-          label="Create my account"
-          busy={busy}
-          onPress={() => void verify(sent.challengeId)}
-        />
-        <Button label="Send a new code" kind="link" busy={busy} onPress={() => void sendCode()} />
-        <Button
-          label="Change my details"
-          kind="link"
-          onPress={() => {
-            setSent(null);
-          }}
-        />
-      </Screen>
-    );
-  }
+  const { top, bottom } = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const compact = height - top - bottom < 760;
+  const pageWidth = Math.min(width, compact ? 380 : 440);
+  const headingSize = Math.round(pageWidth * 0.108);
+  const buttonSize = { minHeight: compact ? 52 : 58 };
 
   return (
-    <Screen header={<Banner />}>
-      <Title>Create your account</Title>
-      <Field
-        label="Phone number"
-        value={phone}
-        onChangeText={setPhone}
-        error={fields.phone}
-        hint="We send a code to this number by SMS"
-        placeholder="024 555 0142"
-        keyboardType="phone-pad"
-        autoComplete="tel"
-      />
-      <Field
-        label="Email"
-        value={email}
-        onChangeText={setEmail}
-        error={fields.email}
-        placeholder="you@example.com"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-      />
-      <Field
-        label="Password"
-        value={password}
-        onChangeText={setPassword}
-        error={fields.password}
-        hint="At least 10 characters. A few words together work well."
-        secureTextEntry
-        autoCapitalize="none"
-        autoComplete="new-password"
-      />
-      <Checkbox checked={accepted} onChange={setAccepted} error={fields.acceptTerms}>
-        I agree to the terms and privacy notice, and understand that investing carries risk.
-      </Checkbox>
-      {error && <Notice tone="bad">{error}</Notice>}
-      <Button label="Send me a code" busy={busy} onPress={() => void sendCode()} />
-      <Button
-        label="I already have an account"
-        kind="link"
-        onPress={() => {
-          router.push('/sign-in');
-        }}
-      />
-      <Body muted>Almafarms is a service of AlmaCarmen.</Body>
-    </Screen>
-  );
-}
-
-function Banner() {
-  const { top } = useSafeAreaInsets();
-  return (
-    <View style={[styles.banner, { paddingTop: top + 32 }]}>
-      <StatusBar style="light" />
-      <Text style={styles.headline}>Invest in Ghana’s farms with Almafarms</Text>
-      <Text style={styles.tagline}>
-        Back maize, sorghum, soybean and yam fields. Your money and reports in one place.
-      </Text>
-    </View>
+    <ScrollView
+      style={styles.screen}
+      contentInsetAdjustmentBehavior="never"
+      contentContainerStyle={[styles.scroll, { paddingTop: top, paddingBottom: bottom }]}
+    >
+      <StatusBar style="dark" />
+      <View style={[styles.page, { width: pageWidth }]}>
+        <View style={[styles.brand, { minHeight: compact ? 68 : 80 }]}>
+          <Image
+            source={logo}
+            accessibilityLabel="Almafarms"
+            resizeMode="contain"
+            style={{ width: pageWidth * 0.54, height: pageWidth * 0.136 }}
+          />
+        </View>
+        <Image
+          source={farm}
+          accessible={false}
+          resizeMode="contain"
+          style={{ width: pageWidth, height: (pageWidth * 618) / 852 }}
+        />
+        <Text
+          accessibilityRole="header"
+          style={[
+            styles.heading,
+            { fontSize: headingSize, lineHeight: headingSize + 3, marginTop: compact ? 6 : 14 },
+          ]}
+        >
+          Invest in Ghana’s{'\n'}farms.
+        </Text>
+        <Text style={[styles.description, compact && styles.compactDescription]}>
+          Choose a plan, follow the harvest{'\n'}and track your earnings.
+        </Text>
+        <View style={[styles.actions, compact && { gap: 12, paddingTop: 16 }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Create account"
+            onPress={() => router.push('/sign-up')}
+            style={({ pressed }) => [
+              styles.button,
+              buttonSize,
+              styles.primary,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.label, styles.primaryLabel]}>Create account</Text>
+            <Icon name="arrowRight" color="#fff" size={24} stroke={2} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/sign-in')}
+            style={({ pressed }) => [
+              styles.button,
+              buttonSize,
+              styles.secondary,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.label}>Sign in</Text>
+          </Pressable>
+        </View>
+        <View style={styles.footer}>
+          <Text style={styles.attribution}>A service of AlmaCarmen</Text>
+        </View>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  banner: { alignItems: 'center', gap: 12, padding: 28, backgroundColor: navy.fill },
-  headline: {
-    maxWidth: 464,
-    color: navy.text,
-    fontFamily: fonts.display,
-    fontSize: 24,
-    lineHeight: 30,
-    letterSpacing: -0.5,
+  screen: { flex: 1, backgroundColor: '#fcf6ee' },
+  scroll: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  page: { flexGrow: 1, maxHeight: 980 },
+  brand: {
+    flexGrow: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 12,
+  },
+  heading: {
+    color: '#073620',
+    textAlign: 'center',
+    fontFamily: 'BodoniModa_600SemiBold',
+    letterSpacing: -1.4,
+  },
+  description: {
+    marginTop: 16,
+    paddingHorizontal: 12,
+    textAlign: 'center',
+    color: '#395841',
+    fontFamily: fonts.body,
+    fontSize: 18,
+    lineHeight: 23,
+    letterSpacing: -0.3,
+  },
+  compactDescription: { marginTop: 10, fontSize: 16, lineHeight: 20 },
+  actions: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+    paddingTop: 24,
+    paddingHorizontal: 17,
+    gap: 20,
+  },
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    borderRadius: 40,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  primary: { backgroundColor: '#05552e' },
+  secondary: { backgroundColor: '#d1e2bf' },
+  pressed: { opacity: 0.75 },
+  label: {
+    fontFamily: fonts.strong,
+    fontSize: 20,
+    color: '#063c26',
+    flexShrink: 1,
     textAlign: 'center',
   },
-  tagline: {
-    maxWidth: 464,
-    color: navy.muted,
+  primaryLabel: { color: '#fff' },
+  footer: { flexGrow: 1.6, justifyContent: 'center', paddingVertical: 14 },
+  attribution: {
     fontFamily: fonts.body,
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 18,
+    color: '#395841',
     textAlign: 'center',
   },
 });
