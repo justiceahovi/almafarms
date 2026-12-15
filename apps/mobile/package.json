@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@almafarms/shared": "workspace:*",
+    "@expo-google-fonts/bodoni-moda": "^0.4.2",
     "@expo-google-fonts/inter": "^0.4.3",
     "@sentry/react-native": "~8.28.1",
     "expo": "~58.1.3",

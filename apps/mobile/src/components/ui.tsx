@@ -111,27 +111,64 @@ interface FieldProps extends TextInputProps {
   hint?: string;
   /** Fixed text before the input, such as a currency. */
   prefix?: string;
+  appearance?: 'auth';
 }
 
-export function Field({ label, error, hint, prefix, secureTextEntry, ...input }: FieldProps) {
+export function Field({
+  label,
+  error,
+  hint,
+  prefix,
+  appearance,
+  secureTextEntry,
+  ...input
+}: FieldProps) {
   const { colors, extra } = useAppTheme();
   const [shown, setShown] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const auth = appearance === 'auth';
+  const ink = auth ? '#073f29' : colors.text;
+  const invalid = auth ? '#a22820' : extra.badText;
   return (
     <View style={styles.field}>
-      <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+      <Text style={[styles.label, { color: ink }, auth && { fontSize: 16 }]}>{label}</Text>
       <View
         style={[
           styles.inputRow,
-          { backgroundColor: colors.card, borderColor: error ? extra.badText : extra.fieldBorder },
+          {
+            backgroundColor: auth ? 'transparent' : colors.card,
+            borderColor: error ? invalid : auth ? (focused ? ink : '#879889') : extra.fieldBorder,
+          },
+          auth && { borderRadius: 13 },
+          auth &&
+            focused &&
+            Platform.OS === 'web' && {
+              outlineWidth: 2,
+              outlineColor: error ? invalid : ink,
+              outlineOffset: 2,
+              outlineStyle: 'solid',
+            },
         ]}
       >
         {prefix && <Text style={[styles.prefix, { color: extra.muted }]}>{prefix}</Text>}
         <TextInput
           accessibilityLabel={label}
           accessibilityHint={error ?? hint}
-          placeholderTextColor={extra.muted}
+          placeholderTextColor={auth ? '#637869' : extra.muted}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           secureTextEntry={secureTextEntry && !shown}
-          style={[styles.input, input.multiline && styles.multiline, { color: colors.text }]}
+          style={[
+            styles.input,
+            input.multiline && styles.multiline,
+            { color: ink },
+            auth &&
+              Platform.OS === 'web' && {
+                outlineWidth: 0,
+                outlineStyle: 'solid',
+                outlineColor: 'transparent',
+              },
+          ]}
           {...input}
         />
         {secureTextEntry && (
@@ -143,14 +180,20 @@ export function Field({ label, error, hint, prefix, secureTextEntry, ...input }:
             }}
             style={styles.reveal}
           >
-            <Text style={[styles.label, { color: colors.primary }]}>{shown ? 'Hide' : 'Show'}</Text>
+            {auth ? (
+              <Icon name={shown ? 'eyeOff' : 'eye'} color={ink} size={25} />
+            ) : (
+              <Text style={[styles.label, { color: colors.primary }]}>
+                {shown ? 'Hide' : 'Show'}
+              </Text>
+            )}
           </Pressable>
         )}
       </View>
       {(error ?? hint) && (
         <Text
           accessibilityLiveRegion="polite"
-          style={[styles.small, { color: error ? extra.badText : extra.muted }]}
+          style={[styles.small, { color: error ? invalid : auth ? '#395841' : extra.muted }]}
         >
           {error ?? hint}
         </Text>

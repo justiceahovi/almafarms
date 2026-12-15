@@ -21,11 +21,24 @@ export function useSubmit() {
     }
   }
 
+  // Keep the feedback for untouched fields when an input changes.
+  function clearError(field?: string) {
+    setFailure((current) => {
+      if (!current || !field || !Object.keys(current.fields).length) return null;
+      if (!current.fields[field]) return current;
+      const remaining = { ...current.fields };
+      delete remaining[field];
+      return Object.keys(remaining).length
+        ? new ApiFailure(current.code, current.message, remaining)
+        : null;
+    });
+  }
+
   const fields = failure?.fields ?? {};
   // An error about a field is shown at the field, not twice.
   const invalid = Object.keys(fields).length > 0;
   const error = failure && !invalid ? failure.message : undefined;
-  return { busy, error, fields, invalid, submit };
+  return { busy, error, fields, invalid, submit, clearError };
 }
 
 /** The same rules the server uses, checked before anything is sent. */

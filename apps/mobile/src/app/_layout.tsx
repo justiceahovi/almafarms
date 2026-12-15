@@ -1,3 +1,4 @@
+import { BodoniModa_600SemiBold } from '@expo-google-fonts/bodoni-moda/600SemiBold';
 import { Sentry } from '@/lib/sentry';
 import { usePushMessages } from '@/lib/push';
 import { session, useSession } from '@/lib/session';
@@ -42,6 +43,7 @@ function RootLayout() {
   const theme = useAppTheme();
   // A font that fails to load is not worth blocking the app for.
   const [fontsLoaded, fontsError] = useFonts({
+    BodoniModa_600SemiBold,
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
@@ -97,8 +99,9 @@ function RootLayout() {
         </Stack.Protected>
         <Stack.Protected guard={status === 'signedOut'} redirectTo={start}>
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
-          <Stack.Screen name="sign-in" />
-          <Stack.Screen name="reset-password" />
+          <Stack.Screen name="sign-up" options={{ headerShown: false }} />
+          <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+          <Stack.Screen name="reset-password" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
     </ThemeProvider>

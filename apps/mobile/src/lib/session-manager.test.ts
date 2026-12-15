@@ -94,6 +94,9 @@ describe('SessionManager', () => {
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
     await manager.openWithPassword('yam harvest in kumasi');
     expect(calls()).toEqual(['auth/sign-in', 'auth/refresh', 'auth/sign-out']);
+    expect(fetcher.mock.calls[0]?.[1].body).toBe(
+      JSON.stringify({ email: 'a@b.com', password: 'yam harvest in kumasi' }),
+    );
     expect(manager.getState()).toMatchObject({ status: 'open', biometrics: true });
     expect(values.get('session')).toContain('refresh-3');
   });

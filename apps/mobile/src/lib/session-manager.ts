@@ -97,7 +97,7 @@ export class SessionManager {
     if (!this.saved) return;
     const { account, biometrics } = this.saved;
     const tokens = await this.send<SessionTokens>('auth/sign-in', {
-      body: { phone: account.phone, password },
+      body: { email: account.email, password },
     });
     // The new session replaces the old one, which would otherwise stay usable for weeks.
     await this.request('auth/sign-out', { body: {} }).catch(() => undefined);
